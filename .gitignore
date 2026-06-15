@@ -1,0 +1,17 @@
+# 编辑器 / IDE 个人配置
+.vscode/
+.idea/
+*.swp
+
+# AI 工具产物目录
+.claude/
+.codex/
+tmpclaude-*
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 系统垃圾文件
+.DS_Store
+Thumbs.db
