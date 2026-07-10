@@ -964,6 +964,11 @@ body {
   border-bottom: none;
 }
 
+.setting-row.backup-row {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
 .setting-row label {
   font-size: 14px;
   color: var(--text-secondary);

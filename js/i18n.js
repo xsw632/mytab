@@ -125,7 +125,12 @@ const I18N = {
             popupAddWebsite: '添加当前网站',
             popupOpenNewTab: '打开新标签页',
             popupVersion: '版本',
-            popupUntitled: '未命名'
+            popupUntitled: '未命名',
+            backupRestore: '备份与恢复',
+            exportData: '导出数据',
+            importData: '导入数据',
+            importConfirm: '导入将覆盖当前的分类、快捷方式、小组件和设置，确定继续吗？',
+            importInvalid: '导入失败：不是有效的 MyTab 备份文件'
         },
         en: {
             pageTitle: 'New Tab',
@@ -251,7 +256,12 @@ const I18N = {
             popupAddWebsite: 'Add current site',
             popupOpenNewTab: 'Open New Tab',
             popupVersion: 'Version',
-            popupUntitled: 'Untitled'
+            popupUntitled: 'Untitled',
+            backupRestore: 'Backup & Restore',
+            exportData: 'Export Data',
+            importData: 'Import Data',
+            importConfirm: 'Importing will overwrite your current categories, shortcuts, widgets and settings. Continue?',
+            importInvalid: 'Import failed: not a valid MyTab backup file'
         },
         fr: {
             pageTitle: 'Nouvel onglet',
@@ -377,7 +387,12 @@ const I18N = {
             popupAddWebsite: 'Ajouter le site actuel',
             popupOpenNewTab: 'Ouvrir un nouvel onglet',
             popupVersion: 'Version',
-            popupUntitled: 'Sans titre'
+            popupUntitled: 'Sans titre',
+            backupRestore: 'Sauvegarde et restauration',
+            exportData: 'Exporter les données',
+            importData: 'Importer les données',
+            importConfirm: 'L’importation remplacera vos catégories, raccourcis, widgets et paramètres actuels. Continuer ?',
+            importInvalid: 'Échec de l’importation : fichier de sauvegarde MyTab invalide'
         },
         es: {
             pageTitle: 'Nueva pestaña',
@@ -503,7 +518,12 @@ const I18N = {
             popupAddWebsite: 'Añadir sitio actual',
             popupOpenNewTab: 'Abrir nueva pestaña',
             popupVersion: 'Versión',
-            popupUntitled: 'Sin título'
+            popupUntitled: 'Sin título',
+            backupRestore: 'Copia de seguridad y restauración',
+            exportData: 'Exportar datos',
+            importData: 'Importar datos',
+            importConfirm: 'La importación sobrescribirá tus categorías, accesos directos, widgets y ajustes actuales. ¿Continuar?',
+            importInvalid: 'Error al importar: no es un archivo de copia de seguridad válido de MyTab'
         },
         ja: {
             pageTitle: '新しいタブ',
@@ -629,7 +649,12 @@ const I18N = {
             popupAddWebsite: '現在のサイトを追加',
             popupOpenNewTab: '新しいタブを開く',
             popupVersion: 'バージョン',
-            popupUntitled: '無題'
+            popupUntitled: '無題',
+            backupRestore: 'バックアップと復元',
+            exportData: 'データをエクスポート',
+            importData: 'データをインポート',
+            importConfirm: 'インポートすると現在のカテゴリ・ショートカット・ウィジェット・設定が上書きされます。続行しますか？',
+            importInvalid: 'インポート失敗：有効な MyTab バックアップファイルではありません'
         },
         de: {
             pageTitle: 'Neuer Tab',
@@ -755,7 +780,12 @@ const I18N = {
             popupAddWebsite: 'Aktuelle Seite hinzufügen',
             popupOpenNewTab: 'Neuen Tab öffnen',
             popupVersion: 'Version',
-            popupUntitled: 'Ohne Titel'
+            popupUntitled: 'Ohne Titel',
+            backupRestore: 'Sichern & Wiederherstellen',
+            exportData: 'Daten exportieren',
+            importData: 'Daten importieren',
+            importConfirm: 'Beim Import werden aktuelle Kategorien, Verknüpfungen, Widgets und Einstellungen überschrieben. Fortfahren?',
+            importInvalid: 'Import fehlgeschlagen: keine gültige MyTab-Sicherungsdatei'
         },
         it: {
             pageTitle: 'Nuova scheda',
@@ -881,7 +911,12 @@ const I18N = {
             popupAddWebsite: 'Aggiungi sito corrente',
             popupOpenNewTab: 'Apri nuova scheda',
             popupVersion: 'Versione',
-            popupUntitled: 'Senza titolo'
+            popupUntitled: 'Senza titolo',
+            backupRestore: 'Backup e ripristino',
+            exportData: 'Esporta dati',
+            importData: 'Importa dati',
+            importConfirm: 'L’importazione sovrascriverà categorie, scorciatoie, widget e impostazioni attuali. Continuare?',
+            importInvalid: 'Importazione non riuscita: file di backup MyTab non valido'
         },
         ko: {
             pageTitle: '새 탭',
@@ -1007,7 +1042,12 @@ const I18N = {
             popupAddWebsite: '현재 사이트 추가',
             popupOpenNewTab: '새 탭 열기',
             popupVersion: '버전',
-            popupUntitled: '제목 없음'
+            popupUntitled: '제목 없음',
+            backupRestore: '백업 및 복원',
+            exportData: '데이터 내보내기',
+            importData: '데이터 가져오기',
+            importConfirm: '가져오면 현재 카테고리, 바로가기, 위젯, 설정을 덮어씁니다. 계속할까요?',
+            importInvalid: '가져오기 실패: 유효한 MyTab 백업 파일이 아닙니다'
         }
     },
 

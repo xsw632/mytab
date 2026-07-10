@@ -185,6 +185,76 @@ const Settings = {
     },
 
     /**
+     * 导出全部数据为 JSON 备份文件（IndexedDB 图标/壁纸缓存不导出，联网自动重建）
+     */
+    async exportData() {
+        const data = await Storage.getAll();
+        const backup = {
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            data: {
+                settings: data.settings,
+                categories: data.categories,
+                shortcuts: data.shortcuts,
+                widgets: data.widgets,
+                currentCategory: data.currentCategory
+            }
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        a.href = url;
+        a.download = `mytab-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+    },
+
+    /**
+     * 校验备份文件结构：version 存在且 5 个数据 key 类型正确
+     */
+    isValidBackup(backup) {
+        if (!backup || typeof backup !== 'object' || Array.isArray(backup)) return false;
+        if (!('version' in backup)) return false;
+        const d = backup.data;
+        if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
+        return !!d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings)
+            && Array.isArray(d.categories)
+            && Array.isArray(d.shortcuts)
+            && Array.isArray(d.widgets)
+            && typeof d.currentCategory === 'string';
+    },
+
+    /**
+     * 从备份文件导入：解析/校验失败提示且不改动现有数据，确认后逐 key 覆盖写入并刷新
+     */
+    async importData(file) {
+        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
+        let backup;
+        try {
+            backup = JSON.parse(await file.text());
+        } catch (e) {
+            alert(t('importInvalid', '导入失败：不是有效的 MyTab 备份文件'));
+            return;
+        }
+        if (!this.isValidBackup(backup)) {
+            alert(t('importInvalid', '导入失败：不是有效的 MyTab 备份文件'));
+            return;
+        }
+        if (!confirm(t('importConfirm', '导入将覆盖当前的分类、快捷方式、小组件和设置，确定继续吗？'))) {
+            return;
+        }
+        const d = backup.data;
+        await Storage.saveSettings(d.settings);
+        await Storage.saveCategories(d.categories);
+        await Storage.saveShortcuts(d.shortcuts);
+        await Storage.saveWidgets(d.widgets);
+        await Storage.saveCurrentCategory(d.currentCategory);
+        location.reload();
+    },
+
+    /**
      * 更新搜索引擎图标
      */
     updateSearchEngineIcon() {
@@ -405,5 +475,18 @@ const Settings = {
                 App.updateClock();
             });
         }
+
+        // 备份与恢复
+        const exportBtn = document.getElementById('exportDataBtn');
+        exportBtn?.addEventListener('click', () => this.exportData());
+
+        const importBtn = document.getElementById('importDataBtn');
+        const importInput = document.getElementById('importFileInput');
+        importBtn?.addEventListener('click', () => importInput?.click());
+        importInput?.addEventListener('change', async () => {
+            const file = importInput.files?.[0];
+            importInput.value = '';
+            if (file) await this.importData(file);
+        });
     }
 };

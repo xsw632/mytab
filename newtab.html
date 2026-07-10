@@ -195,6 +195,16 @@
             <input type="checkbox" id="showSearch" checked>
           </div>
         </div>
+
+        <!-- 备份与恢复 -->
+        <div class="settings-group">
+          <h3 data-i18n="backupRestore">备份与恢复</h3>
+          <div class="setting-row backup-row">
+            <button class="btn-secondary" id="exportDataBtn" data-i18n="exportData">导出数据</button>
+            <button class="btn-secondary" id="importDataBtn" data-i18n="importData">导入数据</button>
+            <input type="file" id="importFileInput" accept=".json,application/json" hidden>
+          </div>
+        </div>
       </div>
     </div>
   </div>
