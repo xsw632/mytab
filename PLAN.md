@@ -106,7 +106,7 @@
 
 ## 批次 3：优化 —— 性能与体验
 
-**状态：进行中（2/5）**
+**状态：进行中（3/5）**
 
 - [x] **3.1 启动时只读一次存储**
   - 涉及：`js/app.js` 的 `init()`、`js/categories.js`/`js/shortcuts.js`/`js/settings.js` 各自的 `init()`
@@ -122,10 +122,11 @@
   > 备注①：Google Fonts 现以单个可变字体文件服务 Inter（5 个字重同一 URL），故只需打包 1 个 `fonts/inter-latin-var.woff2`（48KB，覆盖 wght 100-900），@font-face 用 `font-weight: 100 900` 区间声明。
   > 备注②：popup.html 未引用 styles.css（样式全内联），@font-face 若只放 styles.css 会导致 popup 丢字体；改为新建共享的 `css/fonts.css`，两个 HTML 均引入。
 
-- [ ] **3.3 待办添加去掉 prompt()**
+- [x] **3.3 待办添加去掉 prompt()**
   - 涉及：`js/shortcuts.js` 中 `.widget-todo-add` 的点击处理（使用 `prompt()`）
   - 改法：点击"+今天/+本周"后在该待办组内显示内联输入框（回车提交、Esc 或失焦取消），提交后局部更新该卡片或整体 render。删除确认的 `confirm()` 本批次不动（4.x 可选）。
   - 验收：添加待办全程无浏览器原生弹窗；回车添加成功、Esc 取消；输入为空不添加。
+  > 备注：新增 `showTodoInlineInput()`，todo-group 加 `data-scope` 定位；placeholder 复用 `todoAddTodayTitle/todoAddWeekTitle`，原仅供 prompt 用的 `promptAddTodoToday/Week` 两个 key 已从全部语言删除。
 
 - [ ] **3.4 运行时语言补齐（可选，工作量大可拆开）**
   - 涉及：`js/i18n.js`、`newtab.html` 的 `languageSelect`

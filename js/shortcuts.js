@@ -478,6 +478,64 @@ const Shortcuts = {
         return rel;
     },
 
+    /**
+     * 在待办组内显示内联输入框：回车提交，Esc/失焦取消，空输入不添加
+     */
+    showTodoInlineInput(button, widget, scope) {
+        const card = button.closest('.widget-card');
+        const group = card?.querySelector(`.todo-group[data-scope="${scope}"]`);
+        if (!group) return;
+
+        // 该组已有输入框则直接聚焦
+        const existing = group.querySelector('.todo-inline-input');
+        if (existing) {
+            existing.focus();
+            return;
+        }
+
+        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'todo-inline-input';
+        input.maxLength = 200;
+        input.placeholder = scope === 'week'
+            ? t('todoAddWeekTitle', '添加本周待办')
+            : t('todoAddTodayTitle', '添加今天待办');
+        group.appendChild(input);
+        input.focus();
+
+        let finished = false;
+        const finish = (commit) => {
+            if (finished) return;
+            finished = true;
+            const text = input.value.trim();
+            input.remove();
+            if (!commit || !text) return;
+
+            if (!widget.data) widget.data = { items: [] };
+            if (!Array.isArray(widget.data.items)) widget.data.items = [];
+            widget.data.items.push({
+                id: Storage.generateId(),
+                text,
+                done: false,
+                scope
+            });
+            Storage.saveWidgets(this.widgets).then(() => this.render());
+        };
+
+        input.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+                finish(true);
+            } else if (e.key === 'Escape') {
+                finish(false);
+            }
+        });
+        input.addEventListener('blur', () => finish(false));
+        // 阻止点击输入框冒泡成卡片点击（会打开小组件编辑弹窗）
+        input.addEventListener('click', (e) => e.stopPropagation());
+    },
+
     getWidgetCardHtml(widget) {
         const display = this.getWidgetDisplayV2(widget);
         const size = (widget?.size === '4' || widget?.size === 4) ? '4' : '8';
@@ -522,11 +580,11 @@ const Shortcuts = {
                 bodyHtml: `
                     <div class="todo-count">${this.escapeHtml(countLine)}</div>
                     <div class="todo-list">
-                      <div class="todo-group">
+                      <div class="todo-group" data-scope="today">
                         <div class="todo-title">${this.escapeHtml(t('todoToday', '今天'))}</div>
                         ${today.slice(0, 4).map(renderTodoItem).join('') || `<div class="todo-empty">${this.escapeHtml(t('todoNone', '暂无'))}</div>`}
                       </div>
-                      <div class="todo-group">
+                      <div class="todo-group" data-scope="week">
                         <div class="todo-title">${this.escapeHtml(t('todoWeek', '本周'))}</div>
                         ${week.slice(0, 4).map(renderTodoItem).join('') || `<div class="todo-empty">${this.escapeHtml(t('todoNone', '暂无'))}</div>`}
                       </div>
@@ -865,22 +923,9 @@ const Shortcuts = {
 
                 const widget = this.widgets.find(w => w.id === todoAdd.dataset.id);
                 if (!widget || widget.type !== 'todo') return;
-                if (!widget.data) widget.data = { items: [] };
-                if (!Array.isArray(widget.data.items)) widget.data.items = [];
 
                 const scope = todoAdd.dataset.scope === 'week' ? 'week' : 'today';
-
-                const text = prompt(scope === 'week' ? t('promptAddTodoWeek', '添加本周待办：') : t('promptAddTodoToday', '添加今天待办：'));
-                if (!text || !text.trim()) return;
-
-                widget.data.items.push({
-                    id: Storage.generateId(),
-                    text: text.trim(),
-                    done: false,
-                    scope
-                });
-
-                Storage.saveWidgets(this.widgets).then(() => this.render());
+                this.showTodoInlineInput(todoAdd, widget, scope);
                 return;
             }
 
