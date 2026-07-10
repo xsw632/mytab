@@ -620,92 +620,6 @@ const Shortcuts = {
         };
     },
 
-    getWidgetDisplay(widget) {
-        const type = widget?.type || 'note';
-        const title = widget?.title || this.getDefaultWidgetTitle(type);
-        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
-
-        if (type === 'todo') {
-            const items = Array.isArray(widget?.data?.items) ? widget.data.items : [];
-            const today = items.filter(i => i.scope !== 'week');
-            const week = items.filter(i => i.scope === 'week');
-            const countLine = `${t('todoToday', '今天')} ${today.filter(i => i.done).length}/${today.length} · ${t('todoWeek', '本周')} ${week.filter(i => i.done).length}/${week.length}`;
-
-            const renderTodoItem = (item) => {
-                const checked = item.done ? 'checked' : '';
-                return `<label class="todo-item"><input type="checkbox" class="widget-todo-toggle" data-widget="${this.escapeHtml(widget.id)}" data-item="${this.escapeHtml(item.id)}" ${checked}><span>${this.escapeHtml(item.text || '')}</span></label>`;
-            };
-
-            const todayHtml = today.slice(0, 2).map(renderTodoItem).join('');
-            const weekHtml = week.slice(0, 2).map(renderTodoItem).join('');
-            const listHtml = `
-                <div class="todo-group">
-                  <div class="todo-title">${this.escapeHtml(t('todoToday', '今天'))}</div>
-                  ${todayHtml || `<div class="todo-empty">${this.escapeHtml(t('todoNone', '暂无'))}</div>`}
-                </div>
-                <div class="todo-group">
-                  <div class="todo-title">${this.escapeHtml(t('todoWeek', '本周'))}</div>
-                  ${weekHtml || `<div class="todo-empty">${this.escapeHtml(t('todoNone', '暂无'))}</div>`}
-                </div>
-            `;
-            return {
-                icon: '✅',
-                title,
-                metaHtml: `
-                    <div class="todo-count">${this.escapeHtml(countLine)}</div>
-                    <div class="todo-list">${listHtml}</div>
-                    <div class="todo-actions">
-                      <button class="widget-action widget-todo-add" data-id="${this.escapeHtml(widget.id)}" data-scope="today" title="${this.escapeHtml(t('todoAddTodayTitle', '添加今天待办'))}">${this.escapeHtml(t('todoAddTodayButton', '+今天'))}</button>
-                      <button class="widget-action widget-todo-add" data-id="${this.escapeHtml(widget.id)}" data-scope="week" title="${this.escapeHtml(t('todoAddWeekTitle', '添加本周待办'))}">${this.escapeHtml(t('todoAddWeekButton', '+本周'))}</button>
-                    </div>
-                `
-            };
-        }
-
-        if (type === 'calendar') {
-            const now = new Date();
-            const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-            const d = `${now.getMonth() + 1}月${now.getDate()}日`;
-            return {
-                icon: '📅',
-                title,
-                metaHtml: `<span>${this.escapeHtml(now.toLocaleDateString(window.I18N ? I18N.locale() : 'zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }))}</span>`
-            };
-        }
-
-        if (type === 'weather') {
-            const city = (widget?.data?.city || '').trim();
-            const last = widget?.data?.last;
-            const lastFetched = widget?.data?.lastFetched;
-            const ageMin = Number.isFinite(lastFetched) ? Math.floor((Date.now() - lastFetched) / 60000) : null;
-
-            if (last && typeof last.temp === 'number') {
-                const ageStr = ageMin === null ? '' : ` · ${ageMin}m`;
-                return {
-                    icon: '🌦️',
-                    title,
-                    metaHtml: `<span>${this.escapeHtml(city || t('weatherLabel', '天气'))}: ${last.temp}°C${this.escapeHtml(ageStr)}</span> <button class="widget-action widget-weather-refresh" data-id="${this.escapeHtml(widget.id)}" title="${this.escapeHtml(t('weatherRefresh', '刷新'))}">↻</button>`
-                };
-            }
-
-            return {
-                icon: '🌦️',
-                title,
-                metaHtml: `<span>${this.escapeHtml(city || t('weatherSetCity', '设置城市'))} · ${this.escapeHtml(t('weatherNotFetched', '未获取'))}</span> <button class="widget-action widget-weather-refresh" data-id="${this.escapeHtml(widget.id)}" title="${this.escapeHtml(t('weatherRefresh', '刷新'))}">↻</button>`
-            };
-        }
-
-        // note (default)
-        const pinned = widget?.data?.pinned === true;
-        const content = typeof widget?.data?.content === 'string' ? widget.data.content : '';
-        const preview = content.trim().slice(0, 120);
-        return {
-            icon: pinned ? '📌' : '📝',
-            title,
-            metaHtml: preview ? this.renderSimpleMarkdown(preview) : `<span>${this.escapeHtml(t('noteClickToEdit', '点击编辑'))}</span>`
-        };
-    },
-
     getDefaultWidgetTitle(type) {
         const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
         if (type === 'todo') return t('widgetDefaultTodo', '待办');
@@ -1677,18 +1591,6 @@ const Shortcuts = {
     hideModal() {
         const modal = document.getElementById('shortcutModal');
         modal.classList.remove('show');
-    },
-
-    /**
-     * 将分类下的快捷方式移至首页
-     */
-    async moveCategoryShortcutsToHome(categoryId) {
-        this.shortcuts.forEach(s => {
-            if (s.categoryId === categoryId) {
-                s.categoryId = 'home';
-            }
-        });
-        await Storage.saveShortcuts(this.shortcuts);
     },
 
     /**
