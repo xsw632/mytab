@@ -9,6 +9,7 @@ const Shortcuts = {
     isSaving: false,
     isRendering: false,
     renderPending: false,
+    iconLoadGeneration: 0,
     iconCandidateRequestId: 0,
     draggingItem: null,
     weatherCache: new Map(),
@@ -310,29 +311,10 @@ const Shortcuts = {
 
         // Item/grid interactions are bound once in bindEvents()
 
-        // 4. 异步加载未缓存的图标（只在联网时，复用 db.js 迁移的 worker 模式并发加载，上限 3）
+        // 4. 异步加载未缓存的图标（只在联网时；不 await，渲染锁只保护 DOM 重建，
+        //    否则网络请求挂起期间切分类无法渲染）
         if (window.ImageDB && navigator.onLine) {
-            const queue = [];
-            for (const shortcut of shortcuts) {
-                const img = document.getElementById(`icon-${shortcut.id}`)?.querySelector('img');
-                if (img && img.dataset.needFetch === 'true') {
-                    queue.push({ shortcut, img });
-                }
-            }
-
-            if (queue.length) {
-                const worker = async () => {
-                    while (queue.length) {
-                        const task = queue.shift();
-                        if (!task) return;
-                        await this.fetchAndApplyIcon(task.shortcut, task.img);
-                    }
-                };
-                await Promise.all(Array.from({ length: Math.min(3, queue.length) }, () => worker()));
-
-                // 保存缓存标记更新
-                await Storage.saveShortcuts(this.shortcuts);
-            }
+            this.loadPendingIcons(shortcuts);
         } else if (!navigator.onLine) {
             // 离线时，对未缓存的图标显示文字回退
             for (const shortcut of shortcuts) {
@@ -391,6 +373,42 @@ const Shortcuts = {
     },
 
     /**
+     * 消费当前视图中待加载的网络图标（worker 模式 3 并发）。
+     * 每次渲染递增代际计数：新一轮渲染开始后，旧队列剩余任务作废，
+     * 避免往已脱离 DOM 的 img 上写以及重复请求。
+     */
+    loadPendingIcons(shortcuts) {
+        const generation = ++this.iconLoadGeneration;
+        const queue = [];
+        for (const shortcut of shortcuts) {
+            const img = document.getElementById(`icon-${shortcut.id}`)?.querySelector('img');
+            if (img && img.dataset.needFetch === 'true') {
+                queue.push({ shortcut, img });
+            }
+        }
+        if (!queue.length) return;
+
+        const worker = async () => {
+            while (queue.length) {
+                if (generation !== this.iconLoadGeneration) return;
+                const task = queue.shift();
+                if (!task) return;
+                if (!task.img.isConnected) continue;
+                await this.fetchAndApplyIcon(task.shortcut, task.img);
+            }
+        };
+
+        Promise.all(Array.from({ length: Math.min(3, queue.length) }, () => worker()))
+            .then(() => {
+                // 队列被新一轮作废时不保存，缓存标记交给新一轮队列结束时统一保存
+                if (generation === this.iconLoadGeneration) {
+                    return Storage.saveShortcuts(this.shortcuts);
+                }
+            })
+            .catch(e => console.warn('[Shortcuts] Icon load queue failed:', e));
+    },
+
+    /**
      * 网络加载单个图标并写入缓存；失败时把原 URL 交给 <img> 的 error 降级链
      */
     async fetchAndApplyIcon(shortcut, img) {
@@ -413,7 +431,8 @@ const Shortcuts = {
                 return;
             }
 
-            const response = await fetch(url);
+            // 超时中断，避免不可达的图标源（如被墙的 google favicon）挂起 worker 几十秒
+            const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
             if (response.ok) {
                 const blob = await response.blob();
                 await ImageDB.saveImage(url, blob);
