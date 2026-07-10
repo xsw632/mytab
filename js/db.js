@@ -221,6 +221,9 @@ const ImageDB = {
      * 只在联网时运行一次
      */
     async migrateExistingIcons() {
+        // 非扩展环境（本地开发 localStorage 回退）没有 chrome.storage，直接跳过
+        if (typeof chrome === 'undefined' || !chrome?.storage?.local) return;
+
         const MIGRATION_KEY = 'iconMigrationDone_v1';
 
         // 检查是否已经迁移过
