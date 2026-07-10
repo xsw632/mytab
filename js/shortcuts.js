@@ -22,8 +22,8 @@ const Shortcuts = {
     /**
      * 初始化快捷方式模块
      */
-    async init() {
-        const data = await Storage.getAll();
+    async init(data) {
+        data = data || await Storage.getAll();
         this.shortcuts = data.shortcuts;
         this.widgets = data.widgets || [];
         const changed = this.ensureItemOrder();

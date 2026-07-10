@@ -7,10 +7,13 @@ const App = {
      * 初始化应用
      */
     async init() {
-        // 提前应用壁纸：不等待快捷方式渲染，与其他初始化并行
-        const wallpaperPromise = (async () => {
+        // 启动只读一次存储，壁纸提前应用与各模块初始化共用同一份数据
+        const dataPromise = Storage.getAll();
+
+        // 提前应用壁纸：不等待快捷方式渲染，与其他初始化并行（fire-and-forget）
+        (async () => {
             try {
-                const data = await Storage.getAll();
+                const data = await dataPromise;
                 Settings.settings = data.settings;
                 await Settings.applyWallpaper();
             } catch (e) {
@@ -25,10 +28,11 @@ const App = {
             ImageDB.migrateExistingIcons();
         }
 
-        // 初始化各模块
-        await Categories.init();
-        await Shortcuts.init();
-        await Settings.init();
+        // 初始化各模块（壁纸已提前应用，Settings 跳过重复应用）
+        const data = await dataPromise;
+        await Categories.init(data);
+        await Shortcuts.init(data);
+        await Settings.init(data, { skipWallpaper: true });
 
         // 初始化时钟
         this.updateClock();

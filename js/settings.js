@@ -59,15 +59,15 @@ const Settings = {
     /**
      * 初始化设置模块
      */
-    async init() {
+    async init(data, { skipWallpaper = false } = {}) {
         console.log('Settings.init() called');
-        const data = await Storage.getAll();
+        data = data || await Storage.getAll();
         this.settings = data.settings;
         console.log('Loaded settings:', this.settings);
         if (window.I18N) {
             I18N.apply(this.settings.language);
         }
-        this.applySettings();
+        this.applySettings({ skipWallpaper });
         this.renderWallpaperGrid();
         this.bindEvents();
         console.log('Settings initialized');
@@ -76,7 +76,7 @@ const Settings = {
     /**
      * 应用设置
      */
-    applySettings() {
+    applySettings({ skipWallpaper = false } = {}) {
         if (window.I18N) {
             I18N.apply(this.settings.language);
         }
@@ -87,8 +87,10 @@ const Settings = {
         if (window.Categories?.applyLanguage) {
             Categories.applyLanguage().then(rerenderViews);
         }
-        // 应用壁纸
-        this.applyWallpaper();
+        // 应用壁纸（启动时 App.init 已提前应用则跳过，避免重复）
+        if (!skipWallpaper) {
+            this.applyWallpaper();
+        }
 
         // 应用搜索引擎图标
         this.updateSearchEngineIcon();

@@ -106,9 +106,9 @@
 
 ## 批次 3：优化 —— 性能与体验
 
-**状态：未开始**
+**状态：进行中（1/5）**
 
-- [ ] **3.1 启动时只读一次存储**
+- [x] **3.1 启动时只读一次存储**
   - 涉及：`js/app.js` 的 `init()`、`js/categories.js`/`js/shortcuts.js`/`js/settings.js` 各自的 `init()`
   - 问题：启动时 `Storage.getAll()` 被调用 4 次（App 提前壁纸 + 三个模块各一次），`applyWallpaper` 执行 2 次。
   - 改法：`App.init()` 读一次 `data`，作为参数传给 `Categories.init(data)`、`Shortcuts.init(data)`、`Settings.init(data)`（各 init 保留无参时自行读取的兼容逻辑亦可）；提前壁纸逻辑与 Settings 共用同一份 data，避免重复 applyWallpaper。

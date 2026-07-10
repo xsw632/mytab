@@ -10,8 +10,8 @@ const Categories = {
     /**
      * 初始化分类模块
      */
-    async init() {
-        const data = await Storage.getAll();
+    async init(data) {
+        data = data || await Storage.getAll();
         this.categories = data.categories;
         this.currentCategory = data.currentCategory;
         await this.applyLanguage();
