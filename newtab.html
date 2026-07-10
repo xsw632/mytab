@@ -49,7 +49,8 @@
       <!-- 搜索栏 -->
       <section class="search-section">
         <div class="search-box">
-          <div class="search-engine-selector" id="searchEngineSelector">
+          <div class="search-engine-selector" id="searchEngineSelector" role="button" tabindex="0"
+            aria-haspopup="true" title="切换搜索引擎" data-i18n-title="searchEngineSelectorTitle">
             <img src="" alt="" id="searchEngineIcon" class="search-engine-icon">
             <svg class="dropdown-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2">
@@ -66,19 +67,19 @@
         </div>
         <!-- 搜索引擎下拉菜单 -->
         <div class="search-engine-dropdown" id="searchEngineDropdown">
-          <div class="search-engine-option" data-engine="google">
+          <div class="search-engine-option" data-engine="google" role="button" tabindex="0">
             <img src="https://www.google.com/favicon.ico" alt="Google">
             <span>Google</span>
           </div>
-          <div class="search-engine-option" data-engine="bing">
+          <div class="search-engine-option" data-engine="bing" role="button" tabindex="0">
             <img src="https://www.bing.com/favicon.ico" alt="Bing">
             <span>Bing</span>
           </div>
-          <div class="search-engine-option" data-engine="baidu">
+          <div class="search-engine-option" data-engine="baidu" role="button" tabindex="0">
             <img src="https://www.baidu.com/favicon.ico" alt="百度">
             <span>百度</span>
           </div>
-          <div class="search-engine-option" data-engine="duckduckgo">
+          <div class="search-engine-option" data-engine="duckduckgo" role="button" tabindex="0">
             <img src="https://duckduckgo.com/favicon.ico" alt="DuckDuckGo">
             <span>DuckDuckGo</span>
           </div>
@@ -108,9 +109,9 @@
 
   <!-- 设置模态框 -->
   <div class="modal-overlay" id="settingsModal">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="modal-header">
-        <h2 data-i18n="settingsTitle">设置</h2>
+        <h2 id="settingsModalTitle" data-i18n="settingsTitle">设置</h2>
         <button class="btn-close" id="closeSettings">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M18 6L6 18M6 6l12 12" />
@@ -211,7 +212,7 @@
 
   <!-- 添加快捷方式模态框 -->
   <div class="modal-overlay" id="shortcutModal">
-    <div class="modal modal-sm">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
       <div class="modal-header">
         <h2 id="shortcutModalTitle" data-i18n="addShortcutTitle">添加快捷方式</h2>
         <button class="btn-close" id="closeShortcutModal">
@@ -328,7 +329,7 @@
 
   <!-- 添加分类模态框 -->
   <div class="modal-overlay" id="categoryModal">
-    <div class="modal modal-sm">
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
       <div class="modal-header">
         <h2 id="categoryModalTitle" data-i18n="categoryAddTitle">➕ 添加分类</h2>
         <button class="btn-close" id="closeCategoryModal">

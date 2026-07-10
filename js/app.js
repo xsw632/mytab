@@ -146,6 +146,20 @@ const App = {
             searchEngineDropdown.classList.toggle('show');
         });
 
+        // 键盘无障碍：Enter/Space 等效点击（选择器与下拉选项均为 div[role=button]）
+        searchEngineSelector?.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            searchEngineSelector.click();
+        });
+        searchEngineDropdown?.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const option = e.target.closest('.search-engine-option');
+            if (!option) return;
+            e.preventDefault();
+            option.click();
+        });
+
         // 搜索引擎选项
         searchEngineDropdown?.addEventListener('click', async (e) => {
             const option = e.target.closest('.search-engine-option');
@@ -198,12 +212,13 @@ const App = {
             hideMenus();
         });
 
-        // ESC 关闭模态框
+        // ESC 关闭模态框、搜索引擎下拉和右键菜单
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 document.querySelectorAll('.modal-overlay.show').forEach(modal => {
                     modal.classList.remove('show');
                 });
+                hideMenus();
             }
         });
     },

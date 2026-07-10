@@ -44,7 +44,8 @@ const Categories = {
             const safeName = Shortcuts.escapeHtml(cat.name);
             return `
         <div class="category-item ${cat.id === this.currentCategory ? 'active' : ''}"
-             data-id="${Shortcuts.escapeHtml(cat.id)}" title="${safeName}">
+             data-id="${Shortcuts.escapeHtml(cat.id)}" title="${safeName}"
+             role="button" tabindex="0">
           <span class="icon">${Shortcuts.escapeHtml(cat.icon)}</span>
           <span class="name">${safeName}</span>
           <span class="count">${shortcutCount}</span>
@@ -99,6 +100,15 @@ const Categories = {
             if (item) {
                 this.selectCategory(item.dataset.id);
             }
+        });
+
+        // 键盘无障碍：Enter/Space 触发分类切换
+        container?.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const item = e.target.closest('.category-item');
+            if (!item) return;
+            e.preventDefault();
+            this.selectCategory(item.dataset.id);
         });
 
         // 右键分类

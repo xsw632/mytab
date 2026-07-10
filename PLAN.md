@@ -150,7 +150,7 @@
 
 ## 批次 4：工程化与打磨（可选）
 
-**状态：进行中（2026-07-10）—— 4.1、4.2 已完成**
+**状态：进行中（2026-07-10）—— 4.1、4.2、4.3 已完成**
 
 - [x] **4.1 引入 ESLint（最小配置）**
   - 改法：创建 `package.json`（`"private": true`）+ ESLint flat config（browser + webextensions 环境，规则先只开 `no-unused-vars`、`no-undef` 等基础项）；加 `npm run lint`；修掉报出的明显问题。
@@ -163,10 +163,11 @@
   - 验收：勾选待办时其他卡片无闪烁（图标 img 不重建）；快速连续切换分类无错乱；多图标首次加载明显变快。
   > 备注：新增 `updateWidgetCard()`（单卡片 outerHTML 替换，事件全委托在网格容器无需重绑），待办勾选/内联添加、天气刷新共 4 处调用点改为局部更新；`render()` 拆出 `renderNow()`，重入时置 renderPending 合并为一次补渲染；图标加载抽成 `fetchAndApplyIcon()` 由 3 个 worker 消费队列。Playwright 验证：勾选与添加待办时 6 个图标 img 节点身份不变、日历卡片未动；连续 5 次快速切换分类后渲染正确无重复。③ 的"明显变快"依赖真实网络多图标场景，本地无法量化，由串行→3 并发的结构保证。
 
-- [ ] **4.3 无障碍基础**
+- [x] **4.3 无障碍基础**
   - 涉及：`js/categories.js` 渲染的分类项（div+click）、`newtab.html` 的搜索引擎选择器
   - 改法：分类项加 `role="button"` `tabindex="0"` 并支持 Enter/Space 触发；搜索引擎选择器同理；模态框加 `role="dialog"` `aria-modal="true"` 与标题关联。
   - 验收：仅用键盘（Tab/Enter/Esc）可完成：切换分类、换搜索引擎、打开并关闭设置。
+  > 备注：下拉里的 4 个搜索引擎选项也补了 role/tabindex（否则仅选择器可聚焦仍无法换引擎）；Esc 处理器扩展为同时关闭搜索引擎下拉/右键菜单；选择器 title 走新增 i18n key `searchEngineSelectorTitle`（8 语言补齐）；设置模态框标题 h2 补 id=settingsModalTitle 供 aria-labelledby 引用。CSS 无需改动：下拉隐藏用 visibility:hidden（隐藏时选项天然不可聚焦），且项目未全局清除 outline（焦点框可见）。Playwright 键盘序列验证三条验收全通过。
 
 - [ ] **4.4 处置 theme-warm-preview.html**
   - 现状：根目录未跟踪的暖色主题预览实验文件。
