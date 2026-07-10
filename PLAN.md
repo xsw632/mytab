@@ -130,6 +130,17 @@
   - 改法：参照 en 分支翻译三份词典（可用机器翻译初稿），`normalize()`/`locale()`/`weekHeaders()` 同步补分支。
   - 验收：切换到德/意/韩语后界面、日期、星期表头、问候语全部生效，无 key 直接显示的情况。
 
+- [ ] **3.5 数据导出/导入备份**
+  - 背景：2026-07-10 用户误删扩展导致 `chrome.storage.local` 数据全部丢失，靠 7/7 的系统还原点卷影副本才找回（副本与提取结果在 `D:\mytab-recovery\`）。需要应用内备份能力避免再次发生。**用户可随时指定优先做本任务，不必等批次 2 完成。**
+  - 涉及：`js/settings.js`（设置面板）、`newtab.html`、`js/i18n.js`
+  - 改法：
+    1. 设置面板新增"备份与恢复"区域：「导出数据」「导入数据」两个按钮。
+    2. 导出：`Storage.getAll()` 结果包成 `{version: 1, exportedAt: <ISO 时间>, data: {settings, categories, shortcuts, widgets, currentCategory}}`，经 Blob + `<a download>` 下载为 `mytab-backup-YYYY-MM-DD.json`。
+    3. 导入：`<input type="file" accept=".json">` 选文件，解析后校验结构（version 存在、5 个 key 类型正确），确认后逐 key 写入存储并刷新页面；解析或校验失败给出 I18N 错误提示且**不改动现有数据**。
+    4. IndexedDB 图标/壁纸缓存不导出（联网自动重建）；`settings.customWallpaper` 若为 dataURL 随 settings 自然包含。
+    5. 新增文案 key 补齐 `js/i18n.js` 全部语言。
+  - 验收：导出 → 清空存储 → 导入后分类/快捷方式/小组件/设置与导出前一致；导入非法 JSON 或缺 key 的文件有错误提示且原数据不变；所有运行时语言文案正常。
+
 ---
 
 ## 批次 4：工程化与打磨（可选）
