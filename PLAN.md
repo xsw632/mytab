@@ -106,7 +106,7 @@
 
 ## 批次 3：优化 —— 性能与体验
 
-**状态：进行中（1/5）**
+**状态：进行中（2/5）**
 
 - [x] **3.1 启动时只读一次存储**
   - 涉及：`js/app.js` 的 `init()`、`js/categories.js`/`js/shortcuts.js`/`js/settings.js` 各自的 `init()`
@@ -114,11 +114,13 @@
   - 改法：`App.init()` 读一次 `data`，作为参数传给 `Categories.init(data)`、`Shortcuts.init(data)`、`Settings.init(data)`（各 init 保留无参时自行读取的兼容逻辑亦可）；提前壁纸逻辑与 Settings 共用同一份 data，避免重复 applyWallpaper。
   - 验收：在 `Storage.getAll` 加临时计数 log，启动时只打印 1 次；壁纸、分类、快捷方式、设置面板均正常。
 
-- [ ] **3.2 Inter 字体本地打包（离线/隐私）**
+- [x] **3.2 Inter 字体本地打包（离线/隐私）**
   - 涉及：`newtab.html:9-11`、`popup.html:8-10`、`css/styles.css`
   - 问题：每开一个新标签页都请求 fonts.googleapis.com，离线时字体降级，且有隐私顾虑。
   - 改法：下载 Inter latin 子集 woff2（300/400/500/600/700）放入 `fonts/` 目录；`styles.css` 顶部加 `@font-face` 声明；删除两个 HTML 里的 Google Fonts `<link>`（含 preconnect）。中文本来就走系统字体，不受影响。
   - 验收：断网重新加载扩展，新标签页字体与联网时一致；DevTools Network 面板无 fonts.googleapis.com/gstatic.com 请求。
+  > 备注①：Google Fonts 现以单个可变字体文件服务 Inter（5 个字重同一 URL），故只需打包 1 个 `fonts/inter-latin-var.woff2`（48KB，覆盖 wght 100-900），@font-face 用 `font-weight: 100 900` 区间声明。
+  > 备注②：popup.html 未引用 styles.css（样式全内联），@font-face 若只放 styles.css 会导致 popup 丢字体；改为新建共享的 `css/fonts.css`，两个 HTML 均引入。
 
 - [ ] **3.3 待办添加去掉 prompt()**
   - 涉及：`js/shortcuts.js` 中 `.widget-todo-add` 的点击处理（使用 `prompt()`）
