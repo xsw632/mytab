@@ -38,15 +38,25 @@ mytab/
 ├── js/
 │   ├── app.js            # 主应用程序逻辑
 │   ├── categories.js     # 类别管理
-│   ├── shortcuts.js      # 快捷方式管理
+│   ├── shortcuts.js      # 快捷方式与小组件管理
 │   ├── settings.js       # 设置配置
 │   ├── storage.js        # Chrome存储API封装
+│   ├── db.js             # IndexedDB 图片缓存（图标/壁纸离线存储）
+│   ├── i18n.js           # 运行时界面多语言（zh_CN/en/fr/es/ja）
 │   └── popup.js          # 弹出窗口逻辑
+├── _locales/             # 商店文案多语言（扩展名称/描述，8 种语言）
 └── images/
     ├── icon16.png        # 16x16像素图标
     ├── icon48.png        # 48x48像素图标
     └── icon128.png       # 128x128像素图标
 ```
+
+### 多语言说明
+
+项目包含两套互不重叠的 i18n：
+
+- **`_locales/`** - 仅用于扩展名称、描述等**商店文案**（Chrome 标准 i18n，8 种语言：de/en/es/fr/it/ja/ko/zh_CN）
+- **`js/i18n.js`** - **界面文案**的运行时多语言，随设置中的语言选项即时切换（目前支持 zh_CN/en/fr/es/ja）
 
 ## 🛠️ 技术栈
 
@@ -68,7 +78,7 @@ mytab/
 #### `manifest.json`
 扩展程序的配置文件，定义了：
 - 扩展的基本信息（名称、版本、描述）
-- 所需的权限（storage）
+- 所需的权限（storage、activeTab 及 5 个具名 host）
 - 新标签页重定向设置
 - 图标配置
 
@@ -82,14 +92,18 @@ mytab/
 #### 核心JavaScript模块
 - **app.js** - 应用程序初始化和主逻辑
 - **categories.js** - 管理快捷方式类别
-- **shortcuts.js** - 管理具体的快捷方式
+- **shortcuts.js** - 管理具体的快捷方式与小组件
 - **settings.js** - 处理用户设置
 - **storage.js** - 封装Chrome存储API调用
+- **db.js** - IndexedDB 图片缓存，支持图标与壁纸离线显示
+- **i18n.js** - 界面文案的运行时多语言
+- **popup.js** - 扩展弹出窗口（快捷添加当前网站）
 
 ## 📋 权限说明
 
 本扩展程序需要以下权限：
 - **storage** - 用于保存用户设置、快捷方式和小组件数据
+- **activeTab** - 点击扩展图标打开弹出窗口时，读取当前标签页的标题和网址以便快捷添加
 - **host_permissions** - 用于拉取在线资源（favicon/壁纸/天气）：
   - `https://www.google.com/*`、`https://icons.duckduckgo.com/*`（网站图标）
   - `https://images.unsplash.com/*`（内置在线壁纸）
@@ -112,6 +126,15 @@ mytab/
 5. 打开一个Pull Request
 
 ## 📝 更新日志
+
+### v2.0.0
+- 🧩 **小组件** - 新增待办事项、天气等小组件，与快捷方式混排
+- 🖱️ **拖拽排序** - 快捷方式与小组件支持拖拽调整顺序
+- 📴 **离线缓存** - 图标与壁纸经 IndexedDB 缓存，断网也能正常显示
+- 🌍 **多语言** - 界面支持中/英/法/西/日 5 种语言，商店文案支持 8 种语言
+- 😀 **Emoji 图标** - 快捷方式与分类支持使用 emoji 作为图标
+- ➕ **快捷添加** - 扩展弹出窗口一键把当前网站加入指定分类
+- ⚡ **性能优化** - 壁纸提前并行加载，图标加载失败自动走降级链并缓存
 
 ### v1.0.0
 - ✨ 初始版本发布
