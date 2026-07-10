@@ -150,7 +150,7 @@
 
 ## 批次 4：工程化与打磨（可选）
 
-**状态：进行中（2026-07-10）—— 4.1、4.2、4.3 已完成**
+**状态：✅ 已完成（2026-07-10）**
 
 - [x] **4.1 引入 ESLint（最小配置）**
   - 改法：创建 `package.json`（`"private": true`）+ ESLint flat config（browser + webextensions 环境，规则先只开 `no-unused-vars`、`no-undef` 等基础项）；加 `npm run lint`；修掉报出的明显问题。
@@ -169,9 +169,10 @@
   - 验收：仅用键盘（Tab/Enter/Esc）可完成：切换分类、换搜索引擎、打开并关闭设置。
   > 备注：下拉里的 4 个搜索引擎选项也补了 role/tabindex（否则仅选择器可聚焦仍无法换引擎）；Esc 处理器扩展为同时关闭搜索引擎下拉/右键菜单；选择器 title 走新增 i18n key `searchEngineSelectorTitle`（8 语言补齐）；设置模态框标题 h2 补 id=settingsModalTitle 供 aria-labelledby 引用。CSS 无需改动：下拉隐藏用 visibility:hidden（隐藏时选项天然不可聚焦），且项目未全局清除 outline（焦点框可见）。Playwright 键盘序列验证三条验收全通过。
 
-- [ ] **4.4 处置 theme-warm-preview.html**
+- [x] **4.4 处置 theme-warm-preview.html**
   - 现状：根目录未跟踪的暖色主题预览实验文件。
   - 操作：**先询问用户**——A 实现为正式主题功能；B 移入 `docs/` 作为设计参考提交；C 删除。按用户答复执行，不要擅自删除。
+  > 备注：已于 2026-07-10 询问用户，用户选择 C（删除），文件为未跟踪状态，直接删除完成。
 
 ---
 
@@ -183,4 +184,4 @@
 | 1 | 2026-07-10 | 权限收窄 `67bbbe9`、emoji 清洗 `b9effae`、LICENSE `680fc04`、README 同步见本行提交；浏览器内验收项待用户确认 |
 | 2 | 2026-07-10 | 转义 `fd0b555`（含 escapeHtml 引号升级）、死代码 `8e2ab1d`、popup order `fdc4518`、popup i18n `726fcda`、环境守卫见本行提交；popup 扩展内验收项待用户确认 |
 | 3 | 2026-07-10 | 存储单读 `921c8af`、字体本地化 `8e8b97a`、待办内联输入 `ad254e9`、语言补齐+window 挂载修复 `bd73c1a`、备份导出导入见本行提交；断网字体与扩展环境验收项待用户确认 |
-| 4 | | |
+| 4 | 2026-07-10 | ESLint `a20ec6e`、渲染健壮性 `953f6b2`、无障碍 `30968da`、实验文件删除（用户选 C）见本行提交；扩展环境下图标并发提速与键盘操作手感待用户确认 |
