@@ -71,7 +71,7 @@
 
 ## 批次 2：重要 —— 正确性与一致性
 
-**状态：进行中（2/5，2026-07-10）**
+**状态：进行中（3/5，2026-07-10）**
 
 - [x] **2.1 补齐 HTML 转义**
   - 涉及：`js/categories.js` 的 `render()`（`cat.name`、`cat.icon`、`title` 属性均未转义）；`js/shortcuts.js` 的 `getIconHtml()` 中 emoji 分支（`${shortcut.icon}` 未转义）及 custom URL 分支的 `data-src="${shortcut.icon}"`。
@@ -85,7 +85,7 @@
   - 改法：先 `grep` 确认全仓库无调用，再删除。
   - 验收：`node --check js/shortcuts.js` 通过；小组件渲染、删除分类（其下条目移回首页）功能正常。
 
-- [ ] **2.3 修复 popup 的 order 计算**
+- [x] **2.3 修复 popup 的 order 计算**
   - 涉及：`js/popup.js` 的 `addCurrentWebsite()`（`order: shortcuts.filter(...).length`）
   - 问题：与主页面 `getNextOrderForCategory`（shortcuts+widgets 取 max+1）不一致，会产生重复序号导致排序不稳定。
   - 改法：popup 里按同样逻辑计算：取该分类下所有 shortcuts 和 widgets 的 `order` 最大值 +1（popup 已加载 widgets 数据）。

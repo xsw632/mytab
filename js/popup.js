@@ -113,6 +113,22 @@ function generateId() {
 }
 
 /**
+ * 计算分类内下一个排序号（与主页面 Shortcuts.getNextOrderForCategory 一致：
+ * shortcuts + widgets 取 order 最大值 +1）
+ */
+function getNextOrderForCategory(shortcuts, widgets, categoryId) {
+    const orders = [];
+    shortcuts.forEach(s => {
+        if (s.categoryId === categoryId && Number.isFinite(s.order)) orders.push(s.order);
+    });
+    widgets.forEach(w => {
+        if (w.categoryId === categoryId && Number.isFinite(w.order)) orders.push(w.order);
+    });
+    if (!orders.length) return 0;
+    return Math.max(...orders) + 1;
+}
+
+/**
  * 添加当前网站到选中的分类
  */
 async function addCurrentWebsite(categoryId) {
@@ -146,6 +162,7 @@ async function addCurrentWebsite(categoryId) {
     // 获取存储数据
     const data = await getStorageData();
     const shortcuts = data.shortcuts || [];
+    const widgets = data.widgets || [];
 
     // 检查是否已存在
     const existing = shortcuts.find(s => s.url === url);
@@ -161,7 +178,7 @@ async function addCurrentWebsite(categoryId) {
         url: url,
         icon: 'auto',
         iconCached: false,
-        order: shortcuts.filter(s => s.categoryId === categoryId).length,
+        order: getNextOrderForCategory(shortcuts, widgets, categoryId),
         categoryId: categoryId
     };
 
