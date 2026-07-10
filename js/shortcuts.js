@@ -409,7 +409,36 @@ const Shortcuts = {
     },
 
     /**
-     * 网络加载单个图标并写入缓存；失败时把原 URL 交给 <img> 的 error 降级链
+     * 图标源降级链：google favicon → google 主域名 → duckduckgo（与 <img> error 链同序）。
+     * 非 google favicon 的自定义 URL 没有降级链，只返回自身。
+     */
+    getIconFallbackUrls(primaryUrl) {
+        const urls = [primaryUrl];
+        try {
+            const u = new URL(primaryUrl);
+            if (u.hostname === 'www.google.com' && u.pathname === '/s2/favicons') {
+                const domain = u.searchParams.get('domain') || '';
+                if (!domain) return urls;
+                const parts = domain.split('.');
+                const base = parts.length > 2 ? parts.slice(-2).join('.') : domain;
+                if (base !== domain) {
+                    urls.push(`https://www.google.com/s2/favicons?domain=${base}&sz=128`);
+                }
+                urls.push(`https://icons.duckduckgo.com/ip3/${domain}.ico`);
+                if (base !== domain) {
+                    urls.push(`https://icons.duckduckgo.com/ip3/${base}.ico`);
+                }
+            }
+        } catch (e) {
+            // ignore
+        }
+        return urls;
+    },
+
+    /**
+     * 网络加载单个图标并写入缓存：按降级链依次 fetch，成功的 blob 同时用于显示和落库
+     * （统一存到主缓存 key 下，下次渲染直接命中），保证"显示成功"必然伴随"已缓存"。
+     * 全部失败才把原 URL 交给 <img> 的 error 降级链兜底（如 fetch 受 CORS 限制的非扩展环境）。
      */
     async fetchAndApplyIcon(shortcut, img) {
         const url = img.getAttribute('data-src');
@@ -422,42 +451,37 @@ const Shortcuts = {
             return;
         }
 
-        // 从网络获取并缓存
-        console.log(`[Shortcuts] Fetching icon from network: ${url}`);
-        try {
-            if (!ImageDB.isCacheableUrl(url)) {
-                img.src = url;
-                delete img.dataset.needFetch;
-                return;
-            }
+        if (!ImageDB.isCacheableUrl(url)) {
+            img.src = url;
+            delete img.dataset.needFetch;
+            return;
+        }
 
-            // 超时中断，避免不可达的图标源（如被墙的 google favicon）挂起 worker 几十秒
-            const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
-            if (response.ok) {
+        for (const candidate of this.getIconFallbackUrls(url)) {
+            try {
+                // 超时中断，避免不可达的图标源（如被墙的 google favicon）挂起 worker 几十秒
+                const response = await fetch(candidate, { signal: AbortSignal.timeout(4000) });
+                if (!response.ok) continue;
                 const blob = await response.blob();
+                // 防御被劫持网络（如认证门户）返回 200 + HTML 页面污染缓存
+                if (!blob.size || blob.type.startsWith('text/')) continue;
+
                 await ImageDB.saveImage(url, blob);
-
-                // 更新 shortcut 的缓存标记
                 shortcut.iconCached = true;
-
-                // 更新图片
-                const blobUrl = ImageDB.getObjectUrl(url, blob);
-                img.src = blobUrl;
+                img.src = ImageDB.getObjectUrl(url, blob);
                 img.dataset.cached = 'true';
                 delete img.dataset.needFetch;
 
-                console.log(`[Shortcuts] Icon fetched and cached: ${shortcut.name}`);
-            } else {
-                console.warn(`[Shortcuts] Failed to fetch icon: ${url}, status: ${response.status}`);
-                // 交给 <img> 直接加载，失败会走 error 降级链
-                img.src = url;
-                delete img.dataset.needFetch;
+                console.log(`[Shortcuts] Icon fetched and cached: ${shortcut.name} (via ${candidate})`);
+                return;
+            } catch (e) {
+                console.warn(`[Shortcuts] Icon source failed: ${candidate}`, e?.message || e);
             }
-        } catch (e) {
-            console.warn(`[Shortcuts] Network error fetching icon: ${url}`, e);
-            img.src = url;
-            delete img.dataset.needFetch;
         }
+
+        // 所有源的 fetch 都失败，交给 <img> 直接加载，失败会走 error 降级链
+        img.src = url;
+        delete img.dataset.needFetch;
     },
 
     /**
