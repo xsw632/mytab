@@ -150,17 +150,18 @@
 
 ## 批次 4：工程化与打磨（可选）
 
-**状态：进行中（2026-07-10）—— 4.1 已完成**
+**状态：进行中（2026-07-10）—— 4.1、4.2 已完成**
 
 - [x] **4.1 引入 ESLint（最小配置）**
   - 改法：创建 `package.json`（`"private": true`）+ ESLint flat config（browser + webextensions 环境，规则先只开 `no-unused-vars`、`no-undef` 等基础项）；加 `npm run lint`；修掉报出的明显问题。
   - 验收：`npm run lint` 零 error（warning 可保留）。
   > 备注：实装 ESLint 10.6 + globals 包；项目 7 个全局模块在 config 中声明；首跑 0 error 4 warning（均为未使用变量：db.js 的 hostname、shortcuts.js 的 month/t/modal），已全部修掉，现 lint 完全干净。
 
-- [ ] **4.2 渲染健壮性与性能**
+- [x] **4.2 渲染健壮性与性能**
   - 涉及：`js/shortcuts.js` 的 `render()`
   - 改法：① 待办勾选、天气刷新改为只更新对应卡片 DOM，不整格重建；② `render()` 加重入保护（渲染中再次调用则排队/合并）；③ 步骤 4 的图标网络加载从串行 for-await 改为并发（上限 3，复用 db.js 迁移的 worker 模式）。
   - 验收：勾选待办时其他卡片无闪烁（图标 img 不重建）；快速连续切换分类无错乱；多图标首次加载明显变快。
+  > 备注：新增 `updateWidgetCard()`（单卡片 outerHTML 替换，事件全委托在网格容器无需重绑），待办勾选/内联添加、天气刷新共 4 处调用点改为局部更新；`render()` 拆出 `renderNow()`，重入时置 renderPending 合并为一次补渲染；图标加载抽成 `fetchAndApplyIcon()` 由 3 个 worker 消费队列。Playwright 验证：勾选与添加待办时 6 个图标 img 节点身份不变、日历卡片未动；连续 5 次快速切换分类后渲染正确无重复。③ 的"明显变快"依赖真实网络多图标场景，本地无法量化，由串行→3 并发的结构保证。
 
 - [ ] **4.3 无障碍基础**
   - 涉及：`js/categories.js` 渲染的分类项（div+click）、`newtab.html` 的搜索引擎选择器

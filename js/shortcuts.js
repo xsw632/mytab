@@ -7,6 +7,8 @@ const Shortcuts = {
     widgets: [],
     contextTarget: null,
     isSaving: false,
+    isRendering: false,
+    renderPending: false,
     iconCandidateRequestId: 0,
     draggingItem: null,
     weatherCache: new Map(),
@@ -197,9 +199,26 @@ const Shortcuts = {
     },
 
     /**
-     * 渲染快捷方式网格
+     * 渲染快捷方式网格（带重入保护：渲染中再次调用则合并为一次补渲染）
      */
     async render() {
+        if (this.isRendering) {
+            this.renderPending = true;
+            return;
+        }
+        this.isRendering = true;
+        try {
+            await this.renderNow();
+        } finally {
+            this.isRendering = false;
+            if (this.renderPending) {
+                this.renderPending = false;
+                this.render();
+            }
+        }
+    },
+
+    async renderNow() {
         const container = document.getElementById('shortcutsGrid');
         if (!container) return;
 
@@ -291,64 +310,29 @@ const Shortcuts = {
 
         // Item/grid interactions are bound once in bindEvents()
 
-        // 4. 异步加载未缓存的图标（只在联网时）
+        // 4. 异步加载未缓存的图标（只在联网时，复用 db.js 迁移的 worker 模式并发加载，上限 3）
         if (window.ImageDB && navigator.onLine) {
+            const queue = [];
             for (const shortcut of shortcuts) {
-                const iconContainer = document.getElementById(`icon-${shortcut.id}`);
-                const img = iconContainer?.querySelector('img');
-
-                // 只处理需要加载的图标
+                const img = document.getElementById(`icon-${shortcut.id}`)?.querySelector('img');
                 if (img && img.dataset.needFetch === 'true') {
-                    const url = img.getAttribute('data-src');
-                    if (!url) continue;
-
-                    if (url.startsWith('local-')) {
-                        // 本地图标应该已经从缓存加载，如果到这里说明缓存丢失
-                        console.warn(`[Shortcuts] Local icon missing from cache: ${url}`);
-                        this.showTextFallback(img);
-                        continue;
-                    }
-
-                    // 从网络获取并缓存
-                    console.log(`[Shortcuts] Fetching icon from network: ${url}`);
-                    try {
-                        if (!ImageDB.isCacheableUrl(url)) {
-                            img.src = url;
-                            delete img.dataset.needFetch;
-                            continue;
-                        }
-
-                        const response = await fetch(url);
-                        if (response.ok) {
-                            const blob = await response.blob();
-                            await ImageDB.saveImage(url, blob);
-
-                            // 更新 shortcut 的缓存标记
-                            shortcut.iconCached = true;
-
-                            // 更新图片
-                            const blobUrl = ImageDB.getObjectUrl(url, blob);
-                            img.src = blobUrl;
-                            img.dataset.cached = 'true';
-                            delete img.dataset.needFetch;
-
-                            console.log(`[Shortcuts] Icon fetched and cached: ${shortcut.name}`);
-                        } else {
-                            console.warn(`[Shortcuts] Failed to fetch icon: ${url}, status: ${response.status}`);
-                            // 交给 <img> 直接加载，失败会走 error 降级链
-                            img.src = url;
-                            delete img.dataset.needFetch;
-                        }
-                    } catch (e) {
-                        console.warn(`[Shortcuts] Network error fetching icon: ${url}`, e);
-                        img.src = url;
-                        delete img.dataset.needFetch;
-                    }
+                    queue.push({ shortcut, img });
                 }
             }
 
-            // 保存缓存标记更新
-            await Storage.saveShortcuts(this.shortcuts);
+            if (queue.length) {
+                const worker = async () => {
+                    while (queue.length) {
+                        const task = queue.shift();
+                        if (!task) return;
+                        await this.fetchAndApplyIcon(task.shortcut, task.img);
+                    }
+                };
+                await Promise.all(Array.from({ length: Math.min(3, queue.length) }, () => worker()));
+
+                // 保存缓存标记更新
+                await Storage.saveShortcuts(this.shortcuts);
+            }
         } else if (!navigator.onLine) {
             // 离线时，对未缓存的图标显示文字回退
             for (const shortcut of shortcuts) {
@@ -404,6 +388,57 @@ const Shortcuts = {
         ]);
 
         await this.render();
+    },
+
+    /**
+     * 网络加载单个图标并写入缓存；失败时把原 URL 交给 <img> 的 error 降级链
+     */
+    async fetchAndApplyIcon(shortcut, img) {
+        const url = img.getAttribute('data-src');
+        if (!url) return;
+
+        if (url.startsWith('local-')) {
+            // 本地图标应该已经从缓存加载，如果到这里说明缓存丢失
+            console.warn(`[Shortcuts] Local icon missing from cache: ${url}`);
+            this.showTextFallback(img);
+            return;
+        }
+
+        // 从网络获取并缓存
+        console.log(`[Shortcuts] Fetching icon from network: ${url}`);
+        try {
+            if (!ImageDB.isCacheableUrl(url)) {
+                img.src = url;
+                delete img.dataset.needFetch;
+                return;
+            }
+
+            const response = await fetch(url);
+            if (response.ok) {
+                const blob = await response.blob();
+                await ImageDB.saveImage(url, blob);
+
+                // 更新 shortcut 的缓存标记
+                shortcut.iconCached = true;
+
+                // 更新图片
+                const blobUrl = ImageDB.getObjectUrl(url, blob);
+                img.src = blobUrl;
+                img.dataset.cached = 'true';
+                delete img.dataset.needFetch;
+
+                console.log(`[Shortcuts] Icon fetched and cached: ${shortcut.name}`);
+            } else {
+                console.warn(`[Shortcuts] Failed to fetch icon: ${url}, status: ${response.status}`);
+                // 交给 <img> 直接加载，失败会走 error 降级链
+                img.src = url;
+                delete img.dataset.needFetch;
+            }
+        } catch (e) {
+            console.warn(`[Shortcuts] Network error fetching icon: ${url}`, e);
+            img.src = url;
+            delete img.dataset.needFetch;
+        }
     },
 
     /**
@@ -520,7 +555,7 @@ const Shortcuts = {
                 done: false,
                 scope
             });
-            Storage.saveWidgets(this.widgets).then(() => this.render());
+            Storage.saveWidgets(this.widgets).then(() => this.updateWidgetCard(widget));
         };
 
         input.addEventListener('keydown', (e) => {
@@ -556,6 +591,22 @@ const Shortcuts = {
           </div>
         </div>
       `;
+    },
+
+    /**
+     * 只重建单个小组件卡片（待办勾选/添加、天气刷新用），避免整格重渲染导致其他卡片闪烁。
+     * 卡片不在当前分类视图时静默跳过；事件全部委托在网格容器上，替换节点无需重新绑定。
+     */
+    updateWidgetCard(widget) {
+        if (!widget) return;
+        const container = document.getElementById('shortcutsGrid');
+        const card = container?.querySelector(`.widget-card[data-id="${CSS.escape(widget.id)}"]`);
+        if (!card) return;
+
+        const tmp = document.createElement('div');
+        tmp.innerHTML = this.getWidgetCardHtml(widget);
+        const next = tmp.firstElementChild;
+        if (next) card.replaceWith(next);
     },
 
     getWidgetDisplayV2(widget) {
@@ -721,7 +772,7 @@ const Shortcuts = {
             widget.data.last = cached.last;
             widget.data.lastFetched = cached.fetchedAt;
             await Storage.saveWidgets(this.widgets);
-            await this.render();
+            this.updateWidgetCard(widget);
             return;
         }
 
@@ -734,7 +785,7 @@ const Shortcuts = {
             this.weatherCache.set(city, weather);
 
             await Storage.saveWidgets(this.widgets);
-            await this.render();
+            this.updateWidgetCard(widget);
         } catch (e) {
             console.warn('[Widgets] Weather fetch failed:', e?.message || e);
         }
@@ -969,7 +1020,7 @@ const Shortcuts = {
             if (!item) return;
             item.done = checkbox.checked;
 
-            Storage.saveWidgets(this.widgets).then(() => this.render());
+            Storage.saveWidgets(this.widgets).then(() => this.updateWidgetCard(widget));
         });
 
         // Close Modal
