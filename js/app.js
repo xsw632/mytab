@@ -7,6 +7,17 @@ const App = {
      * 初始化应用
      */
     async init() {
+        // 提前应用壁纸：不等待快捷方式渲染，与其他初始化并行
+        const wallpaperPromise = (async () => {
+            try {
+                const data = await Storage.getAll();
+                Settings.settings = data.settings;
+                await Settings.applyWallpaper();
+            } catch (e) {
+                console.warn('[App] Early wallpaper apply failed:', e);
+            }
+        })();
+
         // 初始化 DB
         if (window.ImageDB) {
             await ImageDB.init();

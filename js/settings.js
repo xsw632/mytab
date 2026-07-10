@@ -150,7 +150,6 @@ const Settings = {
             overlayEl.style.background = 'rgba(255, 255, 255, 0)';
 
             let finalUrl = wpUrl;
-            let fromCache = false;
 
             // 尝试从缓存获取 Blob
             if (window.ImageDB) {
@@ -159,22 +158,10 @@ const Settings = {
                     if (blob) {
                         console.log('Wallpaper cache hit');
                         finalUrl = ImageDB.getObjectUrl(wpUrl, blob);
-                        fromCache = true;
                     } else if (wpUrl.startsWith('http') && navigator.onLine && ImageDB.isCacheableUrl(wpUrl)) {
-                        // 没有缓存且联网，下载并缓存
-                        console.log('Wallpaper cache miss, downloading...');
-                        try {
-                            const response = await fetch(wpUrl);
-                            if (response.ok) {
-                                const blob = await response.blob();
-                                await ImageDB.saveImage(wpUrl, blob);
-                                finalUrl = ImageDB.getObjectUrl(wpUrl, blob);
-                                fromCache = true;
-                                console.log('Wallpaper cached successfully');
-                            }
-                        } catch (e) {
-                            console.warn('Failed to download wallpaper:', e);
-                        }
+                        // 没有缓存且联网：先用原始 URL 立即显示，后台下载缓存供下次使用
+                        console.log('Wallpaper cache miss, caching in background...');
+                        ImageDB.saveFromUrl(wpUrl);
                     } else if (!navigator.onLine) {
                         // 离线且没有缓存，使用默认背景
                         console.log('Offline and no cached wallpaper, using default');

@@ -335,11 +335,14 @@ const Shortcuts = {
                             console.log(`[Shortcuts] Icon fetched and cached: ${shortcut.name}`);
                         } else {
                             console.warn(`[Shortcuts] Failed to fetch icon: ${url}, status: ${response.status}`);
-                            this.showTextFallback(img);
+                            // 交给 <img> 直接加载，失败会走 error 降级链
+                            img.src = url;
+                            delete img.dataset.needFetch;
                         }
                     } catch (e) {
                         console.warn(`[Shortcuts] Network error fetching icon: ${url}`, e);
-                        this.showTextFallback(img);
+                        img.src = url;
+                        delete img.dataset.needFetch;
                     }
                 }
             }
@@ -1074,20 +1077,10 @@ const Shortcuts = {
                         hostname = iconUrl.searchParams.get('domain');
                         const baseDomain = getBaseDomain(hostname);
                         if (hostname && baseDomain !== hostname) {
-                            const newUrl = `https://www.google.com/s2/favicons?domain=${baseDomain}&sz=128`;
-                            target.src = newUrl;
+                            target.src = `https://www.google.com/s2/favicons?domain=${baseDomain}&sz=128`;
                             return;
                         }
-                        const fallbackUrl = `https://icons.duckduckgo.com/ip3/${hostname}.ico`;
-                        // Cache the fallback execution
-                        if (window.ImageDB && target.dataset.src) {
-                            fetch(fallbackUrl).then(r => r.blob()).then(blob => {
-                                if (ImageDB.isCacheableUrl(target.dataset.src)) {
-                                    ImageDB.saveImage(target.dataset.src, blob);
-                                }
-                            }).catch(err => console.warn('Failed to cache fallback:', err));
-                        }
-                        target.src = fallbackUrl;
+                        target.src = `https://icons.duckduckgo.com/ip3/${hostname}.ico`;
                         return;
                     }
 
@@ -1096,21 +1089,36 @@ const Shortcuts = {
                         hostname = pathParts[pathParts.length - 1].replace('.ico', '');
                         const baseDomain = getBaseDomain(hostname);
                         if (hostname && baseDomain !== hostname) {
-                            const newUrl = `https://icons.duckduckgo.com/ip3/${baseDomain}.ico`;
-                            target.src = newUrl;
-                            if (window.ImageDB && target.dataset.src) {
-                                fetch(newUrl).then(r => r.blob()).then(blob => {
-                                    if (ImageDB.isCacheableUrl(target.dataset.src)) {
-                                        ImageDB.saveImage(target.dataset.src, blob);
-                                    }
-                                }).catch(err => console.warn('Failed to cache fallback:', err));
-                            }
+                            target.src = `https://icons.duckduckgo.com/ip3/${baseDomain}.ico`;
                             return;
                         }
                     }
                 } catch (err) { }
 
                 this.showTextFallback(target);
+            }, true);
+
+            // Persist whatever icon finally loaded (including error-fallback URLs)
+            // under the shortcut's cache key, so next open hits the cache
+            container.addEventListener('load', (e) => {
+                const target = e.target;
+                if (!target || target.tagName !== 'IMG') return;
+                if (!target.closest('.shortcut-icon')) return;
+                if (target.dataset.cached === 'true') return;
+
+                const src = target.src;
+                const cacheKey = target.dataset.src;
+                if (!src.startsWith('http') || !cacheKey) return;
+                if (!window.ImageDB || !ImageDB.isCacheableUrl(cacheKey)) return;
+
+                target.dataset.cached = 'true';
+                fetch(src)
+                    .then(r => r.ok ? r.blob() : Promise.reject(new Error(`status ${r.status}`)))
+                    .then(blob => ImageDB.saveImage(cacheKey, blob))
+                    .catch(err => {
+                        target.dataset.cached = 'false';
+                        console.warn('[Shortcuts] Failed to cache loaded icon:', err);
+                    });
             }, true);
 
             container.addEventListener('dragstart', (e) => {
