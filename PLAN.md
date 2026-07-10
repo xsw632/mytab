@@ -71,7 +71,7 @@
 
 ## 批次 2：重要 —— 正确性与一致性
 
-**状态：进行中（3/5，2026-07-10）**
+**状态：进行中（4/5，2026-07-10）**
 
 - [x] **2.1 补齐 HTML 转义**
   - 涉及：`js/categories.js` 的 `render()`（`cat.name`、`cat.icon`、`title` 属性均未转义）；`js/shortcuts.js` 的 `getIconHtml()` 中 emoji 分支（`${shortcut.icon}` 未转义）及 custom URL 分支的 `data-src="${shortcut.icon}"`。
@@ -91,7 +91,7 @@
   - 改法：popup 里按同样逻辑计算：取该分类下所有 shortcuts 和 widgets 的 `order` 最大值 +1（popup 已加载 widgets 数据）。
   - 验收：在含小组件的分类里通过 popup 添加网站，新卡片排在末尾且拖拽排序后不跳位。
 
-- [ ] **2.4 popup 国际化**
+- [x] **2.4 popup 国际化**
   - 涉及：`popup.html`、`js/popup.js`（全部硬编码中文：'请先选择一个分类'、'无背景'、'渐变背景' 等）
   - 改法：popup.html 引入 `js/i18n.js`，popup.js 启动时读 `settings.language` 并调用 `I18N.apply()`；HTML 静态文案加 `data-i18n` 属性；JS 内字符串改用 `I18N.t()`。需要在 `js/i18n.js` 五种语言里补充 popup 用到的 key（数量不多，约 10 个）。
   - 验收：设置语言为 English 后重新打开 popup，所有文案为英文；切回中文正常。

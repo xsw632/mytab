@@ -12,11 +12,16 @@ const POPUP_LOCAL_KEYS = {
 
 const popupHasChromeStorage = () => typeof chrome !== 'undefined' && !!chrome?.storage?.local;
 const popupReadLocalJson = (key, fallbackValue) => JSON.parse(localStorage.getItem(key)) || fallbackValue;
+// 界面文案：走 I18N，i18n.js 未加载时用中文兜底
+const popupT = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
 
 document.addEventListener('DOMContentLoaded', async () => {
     const getEl = (id) => document.getElementById(id);
     // 获取存储数据
     const data = await getStorageData();
+
+    // 按用户设置应用界面语言
+    if (window.I18N) I18N.apply(data.settings?.language);
 
     // 更新统计
     const shortcutCount = (data.shortcuts?.length || 0) + (data.widgets?.length || 0);
@@ -25,20 +30,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // 壁纸名称
     const wp = data.settings?.customWallpaper || data.settings?.wallpaper || 'none';
-    let wpName = '默认';
+    let wpName = popupT('popupWallpaperDefault', '默认');
     if (wp === 'none') {
-        wpName = '无背景';
+        wpName = popupT('popupWallpaperNone', '无背景');
     } else if (wp.startsWith('linear-gradient')) {
-        wpName = '渐变背景';
+        wpName = popupT('popupWallpaperGradient', '渐变背景');
     } else if (wp.startsWith('http')) {
-        wpName = '自定义';
+        wpName = popupT('popupWallpaperCustom', '自定义');
     }
     getEl('currentWallpaper').textContent = wpName;
 
     // 填充分类选择器
     const categorySelector = getEl('categorySelector');
     const categories = data.categories || [];
-    categorySelector.innerHTML = '<option value="">选择分类...</option>';
+    categorySelector.innerHTML = '';
+    const placeholderOption = document.createElement('option');
+    placeholderOption.value = '';
+    placeholderOption.textContent = popupT('popupSelectCategory', '选择分类...');
+    categorySelector.appendChild(placeholderOption);
     categories.forEach(cat => {
         const option = document.createElement('option');
         option.value = cat.id;
@@ -141,21 +150,21 @@ async function addCurrentWebsite(categoryId) {
     };
     // 验证分类ID
     if (!categoryId) {
-        alert('请先选择一个分类');
+        alert(popupT('popupSelectCategoryFirst', '请先选择一个分类'));
         return;
     }
 
     // 获取当前标签页
     const tab = await getCurrentTab();
     if (!tab) {
-        alert('无法获取当前标签页信息');
+        alert(popupT('popupNoTabInfo', '无法获取当前标签页信息'));
         return;
     }
 
     // 验证URL（跳过chrome://、edge://等内部页面）
     const url = tab.url;
     if (!url || url.startsWith('chrome://') || url.startsWith('edge://') || url.startsWith('about:')) {
-        alert('无法添加浏览器内部页面');
+        alert(popupT('popupCannotAddInternal', '无法添加浏览器内部页面'));
         return;
     }
 
@@ -167,14 +176,14 @@ async function addCurrentWebsite(categoryId) {
     // 检查是否已存在
     const existing = shortcuts.find(s => s.url === url);
     if (existing) {
-        alert('该网站已存在于书签中');
+        alert(popupT('popupAlreadyExists', '该网站已存在于书签中'));
         return;
     }
 
     // 创建新快捷方式
     const newShortcut = {
         id: generateId(),
-        name: tab.title || 'Untitled',
+        name: tab.title || popupT('popupUntitled', '未命名'),
         url: url,
         icon: 'auto',
         iconCached: false,
