@@ -417,7 +417,7 @@ const Shortcuts = {
 
         if (shortcut) {
             img.style.display = 'none';
-            parent.innerHTML = `<span class="emoji">${shortcut.name.charAt(0).toUpperCase()}</span>`;
+            parent.innerHTML = `<span class="emoji">${this.escapeHtml(shortcut.name.charAt(0).toUpperCase())}</span>`;
         }
     },
 
@@ -434,34 +434,34 @@ const Shortcuts = {
             const cacheKey = this.getIconCacheKey(shortcut);
             if (isCached) {
                 // 有缓存，直接使用 blob URL
-                return `<img src="${preResolvedUrl}" data-src="${cacheKey}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
+                return `<img src="${preResolvedUrl}" data-src="${this.escapeHtml(cacheKey)}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
             } else {
                 // 没有缓存，使用占位符，等待后续异步加载
                 // 不直接使用网络 URL，避免离线时报错
-                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${cacheKey}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
+                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${this.escapeHtml(cacheKey)}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
             }
         } else if (shortcut.icon.startsWith('http')) {
             // 自定义 URL 图标
             if (isCached) {
-                return `<img src="${preResolvedUrl}" data-src="${shortcut.icon}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
+                return `<img src="${preResolvedUrl}" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
             } else {
                 // 没有缓存，使用占位符
-                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${shortcut.icon}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
+                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
             }
         } else if (shortcut.icon.startsWith('local-')) {
             // 本地上传图标
             if (isCached) {
-                return `<img src="${preResolvedUrl}" data-src="${shortcut.icon}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
+                return `<img src="${preResolvedUrl}" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
             } else {
                 // 本地图标必须从缓存加载，使用占位符
-                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${shortcut.icon}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
+                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
             }
         } else if (shortcut.icon.startsWith('builtin:')) {
             const url = this.getBuiltinIconUrl(shortcut.icon);
             return `<img src="${this.escapeHtml(url)}" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
         } else {
             // Emoji
-            return `<span class="emoji">${shortcut.icon}</span>`;
+            return `<span class="emoji">${this.escapeHtml(shortcut.icon)}</span>`;
         }
     },
 
@@ -1813,11 +1813,14 @@ const Shortcuts = {
     },
 
     /**
-     * HTML 转义
+     * HTML 转义（含引号，可安全用于属性值）
      */
     escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
+        return String(text ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 };

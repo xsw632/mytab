@@ -41,11 +41,12 @@ const Categories = {
 
         container.innerHTML = this.categories.map(cat => {
             const shortcutCount = Shortcuts.getCountByCategory(cat.id);
+            const safeName = Shortcuts.escapeHtml(cat.name);
             return `
-        <div class="category-item ${cat.id === this.currentCategory ? 'active' : ''}" 
-             data-id="${cat.id}" title="${cat.name}">
-          <span class="icon">${cat.icon}</span>
-          <span class="name">${cat.name}</span>
+        <div class="category-item ${cat.id === this.currentCategory ? 'active' : ''}"
+             data-id="${Shortcuts.escapeHtml(cat.id)}" title="${safeName}">
+          <span class="icon">${Shortcuts.escapeHtml(cat.icon)}</span>
+          <span class="name">${safeName}</span>
           <span class="count">${shortcutCount}</span>
         </div>
       `;

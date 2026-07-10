@@ -71,13 +71,14 @@
 
 ## 批次 2：重要 —— 正确性与一致性
 
-**状态：未开始**
+**状态：进行中（1/5，2026-07-10）**
 
-- [ ] **2.1 补齐 HTML 转义**
+- [x] **2.1 补齐 HTML 转义**
   - 涉及：`js/categories.js` 的 `render()`（`cat.name`、`cat.icon`、`title` 属性均未转义）；`js/shortcuts.js` 的 `getIconHtml()` 中 emoji 分支（`${shortcut.icon}` 未转义）及 custom URL 分支的 `data-src="${shortcut.icon}"`。
   - 问题：用户输入含 `"` 或 `<` 的名称/图标会破坏 DOM 结构（CSP 挡住了脚本执行，但结构注入仍是 bug）。
   - 改法：统一走 `Shortcuts.escapeHtml`（Categories 已复用 `Shortcuts.emojis`，复用转义函数保持同一风格）。逐一检查两文件中所有 `innerHTML` 模板插值，凡用户可控数据一律转义。
   - 验收：把某分类改名为 `"><img src=x>`，侧边栏显示为纯文本且布局正常；快捷方式 emoji 输入框填入 `<b>x</b>` 后卡片显示原文。
+  > 备注：原 `escapeHtml` 用 `div.textContent → innerHTML` 实现，不转义引号，属性上下文（如 `title="..."`）仍可被 `"` 破坏；已改为 replace 链实现，同时转义 `& < > " '`，并顺带修复 `showTextFallback` 中名称首字符未转义的问题。
 
 - [ ] **2.2 删除死代码**
   - 涉及：`js/shortcuts.js` 的 `getWidgetDisplay()`（约 85 行，已被 `getWidgetDisplayV2` 取代）和 `moveCategoryShortcutsToHome()`（已被 `moveCategoryItemsToHome` 取代）。
