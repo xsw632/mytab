@@ -601,7 +601,6 @@ const Shortcuts = {
             const now = new Date();
             const year = now.getFullYear();
             const monthIndex = now.getMonth();
-            const month = monthIndex + 1;
             const today = now.getDate();
 
             const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
@@ -781,9 +780,7 @@ const Shortcuts = {
      */
     bindEvents() {
         const getEl = (id) => document.getElementById(id);
-        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
         const container = getEl('shortcutsGrid');
-        const modal = getEl('shortcutModal');
         const closeBtn = getEl('closeShortcutModal');
         const cancelBtn = getEl('cancelShortcut');
         const saveBtn = getEl('saveShortcut');

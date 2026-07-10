@@ -1,3 +1,6 @@
+# npm 依赖（仅 devDependencies，扩展本体无运行时依赖）
+node_modules/
+
 # 编辑器 / IDE 个人配置
 .vscode/
 .idea/

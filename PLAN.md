@@ -150,11 +150,12 @@
 
 ## 批次 4：工程化与打磨（可选）
 
-**状态：未开始**
+**状态：进行中（2026-07-10）—— 4.1 已完成**
 
-- [ ] **4.1 引入 ESLint（最小配置）**
+- [x] **4.1 引入 ESLint（最小配置）**
   - 改法：创建 `package.json`（`"private": true`）+ ESLint flat config（browser + webextensions 环境，规则先只开 `no-unused-vars`、`no-undef` 等基础项）；加 `npm run lint`；修掉报出的明显问题。
   - 验收：`npm run lint` 零 error（warning 可保留）。
+  > 备注：实装 ESLint 10.6 + globals 包；项目 7 个全局模块在 config 中声明；首跑 0 error 4 warning（均为未使用变量：db.js 的 hostname、shortcuts.js 的 month/t/modal），已全部修掉，现 lint 完全干净。
 
 - [ ] **4.2 渲染健壮性与性能**
   - 涉及：`js/shortcuts.js` 的 `render()`

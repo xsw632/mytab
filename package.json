@@ -1,0 +1,13 @@
+{
+  "name": "mytab",
+  "version": "2.0.0",
+  "private": true,
+  "description": "MyTab 新标签页扩展的开发工具配置（扩展本体无构建步骤、无运行时依赖）",
+  "scripts": {
+    "lint": "eslint js/"
+  },
+  "devDependencies": {
+    "eslint": "^10.6.0",
+    "globals": "^17.7.0"
+  }
+}

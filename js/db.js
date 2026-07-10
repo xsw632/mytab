@@ -12,7 +12,7 @@ const ImageDB = {
         if (!url || typeof url !== 'string') return false;
         if (!url.startsWith('http://') && !url.startsWith('https://')) return false;
         try {
-            const { hostname, protocol } = new URL(url);
+            const { protocol } = new URL(url);
             if (protocol !== 'https:' && protocol !== 'http:') return false;
             // Allow any HTTPS URL to be cached
             return true;
