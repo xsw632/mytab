@@ -1,0 +1,167 @@
+# MyTab 改进计划
+
+> **使用说明（每个 session 必读）**
+> - 本文档是后续所有改动的唯一依据，按批次从上到下执行：**先完成前一批次，再开始下一批次**。
+> - 每完成一个任务：把 `- [ ]` 改为 `- [x]`，并在批次标题的状态栏更新进度；每个任务单独提交一次 commit。
+> - 文中行号基于 2026-07-10 的代码（commit `36a3ad8` + 当时的工作区改动），可能漂移，**以函数名/符号定位为准**。
+> - 如发现某任务描述与实际代码不符，先在该任务下追加一行 `> 备注：...` 说明情况，再按实际情况处理，不要静默跳过。
+> - 每个任务做完需通过"验收标准"，无法验证的部分在 commit message 中注明。
+
+---
+
+## 批次 0：前置（5 分钟）
+
+**状态：✅ 已完成（2026-07-10）**
+
+- [x] **0.1 提交当前工作区改动**
+  - 涉及：`js/app.js`、`js/settings.js`、`js/shortcuts.js`（已有未提交改动）
+  - 内容：壁纸提前并行加载、缓存未命中时先显示原图后台缓存、图标加载失败交给 `<img>` 的 error 降级链、新增 load 事件缓存最终成功的图标。
+  - 操作：`node --check` 三个文件确认语法，然后提交，建议 message：`perf: 壁纸提前并行加载，图标失败走 img 降级链并缓存最终结果`
+  - 同时把 `PLAN.md` 和 `CLAUDE.md` 以 `docs: 添加改进计划与工作指南` 单独提交。
+  - 验收：`git status` 干净（`theme-warm-preview.html` 除外，它留给批次 4.4 处理）。
+
+---
+
+## 批次 1：紧急 —— 上架阻塞与用户可见 bug
+
+**状态：未开始**
+
+- [ ] **1.1 收窄扩展权限**
+  - 涉及：`manifest.json:24-30`
+  - 问题：`tabs` + `<all_urls>` 会触发 Chrome 商店"读取和更改所有网站数据"警告并招致严格审核；README 声称的权限与之不符。
+  - 改法：
+    ```json
+    "permissions": ["storage", "activeTab"],
+    "host_permissions": [
+      "https://www.google.com/*",
+      "https://icons.duckduckgo.com/*",
+      "https://images.unsplash.com/*",
+      "https://api.open-meteo.com/*",
+      "https://geocoding-api.open-meteo.com/*"
+    ]
+    ```
+  - 原理说明：popup 的 `chrome.tabs.query` 读当前标签的 title/url，用户点击 popup 即触发 `activeTab` 授权，无需 `tabs`；`chrome.tabs.create` 不需要权限。用户自定义的任意域名图标/壁纸仍可通过 `<img>`/CSS 背景正常显示（不受 host 权限限制），只是无法 fetch 缓存到离线库——代码已有回退（`getOrFetch` 失败返回原 URL、`saveFromUrl` 静默 catch），属可接受降级。`updateIconCandidates` 里 fetch 目标网站 HTML 解析图标的功能对未授权域名会失败，已有 catch，候选列表仍有 Google/DuckDuckGo/apple-touch-icon 兜底。
+  - 验收：重新加载扩展后 ① popup"添加当前网站"能正确取到标题和 URL；② 天气组件能获取/刷新；③ 内置 Unsplash 壁纸能显示并离线缓存；④ 扩展详情页不再显示"所有网站"权限。
+
+- [ ] **1.2 清洗 emoji 数据**
+  - 涉及：`js/shortcuts.js` 顶部 `emojis` 对象（约 15-19 行）
+  - 问题：`nature` 数组混入字符串 `' eagles'`；`objects` 数组大量条目是中文词（'鼠标'、'砖'、'刀'、'扫帚'、'棺材'……）而非 emoji，且有重复。emoji 选择器会把这些文字直接显示出来。
+  - 改法：`nature` 里 `' eagles'` 替换为 `'🦅'`；`objects` 整组替换为下面这份去重后的纯 emoji 列表：
+    ```js
+    objects: ['⌚', '📱', '📲', '💻', '⌨️', '🖱️', '🖲️', '🕹️', '🗜️', '💽', '💾', '💿', '📀', '📼', '📷', '📸', '📹', '🎥', '📽️', '🎞️', '📞', '☎️', '📟', '📠', '📺', '📻', '🎙️', '🎚️', '🎛️', '🧭', '⏱️', '⏲️', '⏰', '🕰️', '⌛', '⏳', '📡', '🔋', '🔌', '💡', '🔦', '🕯️', '🧯', '💸', '💵', '💰', '💳', '💎', '⚖️', '🧰', '🔧', '🔨', '⚒️', '🛠️', '⛏️', '🔩', '⚙️', '🧲', '🧨', '🛡️', '🔮', '🧿', '🔭', '🔬', '💊', '💉', '🧬', '🌡️', '🧹', '🧺', '🧻', '🧼', '🧽', '🪣', '🔑', '🗝️', '🚪', '🪑', '🛋️', '🛏️', '🧸', '🖼️', '🛍️', '🛒', '🎁', '🎈', '🎏', '🎀', '🎊', '🎉', '🏮', '🧧', '✉️', '📩', '📨', '📧', '💌', '📥', '📤', '📦', '🏷️', '📁', '📂', '📅', '📆', '🗒️', '🗓️', '📇', '📈', '📉', '📊', '📋', '📌', '📍', '📎', '🖇️', '📏', '📐', '✂️', '🗃️', '🗄️', '🗑️', '🔒', '🔓', '🔏', '🔐', '⛓️', '🪜', '⚗️', '🧪', '🧫', '🛎️', '🧳']
+    ```
+  - 顺带检查 `common`、`smileys` 两组有无同类问题（快速目检即可）。
+  - 验收：打开"添加快捷方式 → 表情符号"，四个分类里没有任何文字条目、无重复；分类弹窗的 emoji 网格（复用同一数据）同样正常。
+
+- [ ] **1.3 补 LICENSE 文件**
+  - 问题：README 声称 MIT 并链接 `LICENSE`，但文件不存在。
+  - 改法：在根目录创建标准 MIT LICENSE，版权行：`Copyright (c) 2026 xsw632`。
+  - 验收：文件存在，README 中的链接有效。
+
+- [ ] **1.4 README 与代码同步**
+  - 涉及：`README.md`
+  - 改法：
+    1. "权限说明"一节改为与 1.1 修改后的 manifest 完全一致（storage、activeTab、5 个 host）。
+    2. "项目结构"补上 `js/db.js`（IndexedDB 图片缓存）、`js/i18n.js`（运行时多语言）、`_locales/`（商店文案多语言，8 种语言）。
+    3. "更新日志"补 v2.0.0 条目（小组件、拖拽、离线图标缓存、多语言等，可从 `git log` 提炼）。
+    4. 注明两套 i18n 的分工：`_locales` 只用于扩展名称/描述等商店文案；界面文案在 `js/i18n.js`（目前支持 zh_CN/en/fr/es/ja）。
+  - 验收：README 中每一条与实际代码/manifest 一致，无失效链接。
+
+---
+
+## 批次 2：重要 —— 正确性与一致性
+
+**状态：未开始**
+
+- [ ] **2.1 补齐 HTML 转义**
+  - 涉及：`js/categories.js` 的 `render()`（`cat.name`、`cat.icon`、`title` 属性均未转义）；`js/shortcuts.js` 的 `getIconHtml()` 中 emoji 分支（`${shortcut.icon}` 未转义）及 custom URL 分支的 `data-src="${shortcut.icon}"`。
+  - 问题：用户输入含 `"` 或 `<` 的名称/图标会破坏 DOM 结构（CSP 挡住了脚本执行，但结构注入仍是 bug）。
+  - 改法：统一走 `Shortcuts.escapeHtml`（Categories 已复用 `Shortcuts.emojis`，复用转义函数保持同一风格）。逐一检查两文件中所有 `innerHTML` 模板插值，凡用户可控数据一律转义。
+  - 验收：把某分类改名为 `"><img src=x>`，侧边栏显示为纯文本且布局正常；快捷方式 emoji 输入框填入 `<b>x</b>` 后卡片显示原文。
+
+- [ ] **2.2 删除死代码**
+  - 涉及：`js/shortcuts.js` 的 `getWidgetDisplay()`（约 85 行，已被 `getWidgetDisplayV2` 取代）和 `moveCategoryShortcutsToHome()`（已被 `moveCategoryItemsToHome` 取代）。
+  - 改法：先 `grep` 确认全仓库无调用，再删除。
+  - 验收：`node --check js/shortcuts.js` 通过；小组件渲染、删除分类（其下条目移回首页）功能正常。
+
+- [ ] **2.3 修复 popup 的 order 计算**
+  - 涉及：`js/popup.js` 的 `addCurrentWebsite()`（`order: shortcuts.filter(...).length`）
+  - 问题：与主页面 `getNextOrderForCategory`（shortcuts+widgets 取 max+1）不一致，会产生重复序号导致排序不稳定。
+  - 改法：popup 里按同样逻辑计算：取该分类下所有 shortcuts 和 widgets 的 `order` 最大值 +1（popup 已加载 widgets 数据）。
+  - 验收：在含小组件的分类里通过 popup 添加网站，新卡片排在末尾且拖拽排序后不跳位。
+
+- [ ] **2.4 popup 国际化**
+  - 涉及：`popup.html`、`js/popup.js`（全部硬编码中文：'请先选择一个分类'、'无背景'、'渐变背景' 等）
+  - 改法：popup.html 引入 `js/i18n.js`，popup.js 启动时读 `settings.language` 并调用 `I18N.apply()`；HTML 静态文案加 `data-i18n` 属性；JS 内字符串改用 `I18N.t()`。需要在 `js/i18n.js` 五种语言里补充 popup 用到的 key（数量不多，约 10 个）。
+  - 验收：设置语言为 English 后重新打开 popup，所有文案为英文；切回中文正常。
+
+- [ ] **2.5 migrateExistingIcons 环境守卫**
+  - 涉及：`js/db.js` 的 `migrateExistingIcons()`
+  - 问题：直接调用 `chrome.storage.local`，在非扩展环境（本地开发用 localStorage 回退时）抛 TypeError（未捕获的 Promise rejection）。
+  - 改法：函数开头加守卫：`if (typeof chrome === 'undefined' || !chrome?.storage?.local) return;`
+  - 验收：用浏览器直接打开 `newtab.html`（file:// 或本地静态服务器），控制台无未捕获异常。
+
+---
+
+## 批次 3：优化 —— 性能与体验
+
+**状态：未开始**
+
+- [ ] **3.1 启动时只读一次存储**
+  - 涉及：`js/app.js` 的 `init()`、`js/categories.js`/`js/shortcuts.js`/`js/settings.js` 各自的 `init()`
+  - 问题：启动时 `Storage.getAll()` 被调用 4 次（App 提前壁纸 + 三个模块各一次），`applyWallpaper` 执行 2 次。
+  - 改法：`App.init()` 读一次 `data`，作为参数传给 `Categories.init(data)`、`Shortcuts.init(data)`、`Settings.init(data)`（各 init 保留无参时自行读取的兼容逻辑亦可）；提前壁纸逻辑与 Settings 共用同一份 data，避免重复 applyWallpaper。
+  - 验收：在 `Storage.getAll` 加临时计数 log，启动时只打印 1 次；壁纸、分类、快捷方式、设置面板均正常。
+
+- [ ] **3.2 Inter 字体本地打包（离线/隐私）**
+  - 涉及：`newtab.html:9-11`、`popup.html:8-10`、`css/styles.css`
+  - 问题：每开一个新标签页都请求 fonts.googleapis.com，离线时字体降级，且有隐私顾虑。
+  - 改法：下载 Inter latin 子集 woff2（300/400/500/600/700）放入 `fonts/` 目录；`styles.css` 顶部加 `@font-face` 声明；删除两个 HTML 里的 Google Fonts `<link>`（含 preconnect）。中文本来就走系统字体，不受影响。
+  - 验收：断网重新加载扩展，新标签页字体与联网时一致；DevTools Network 面板无 fonts.googleapis.com/gstatic.com 请求。
+
+- [ ] **3.3 待办添加去掉 prompt()**
+  - 涉及：`js/shortcuts.js` 中 `.widget-todo-add` 的点击处理（使用 `prompt()`）
+  - 改法：点击"+今天/+本周"后在该待办组内显示内联输入框（回车提交、Esc 或失焦取消），提交后局部更新该卡片或整体 render。删除确认的 `confirm()` 本批次不动（4.x 可选）。
+  - 验收：添加待办全程无浏览器原生弹窗；回车添加成功、Esc 取消；输入为空不添加。
+
+- [ ] **3.4 运行时语言补齐（可选，工作量大可拆开）**
+  - 涉及：`js/i18n.js`、`newtab.html` 的 `languageSelect`
+  - 现状：`_locales` 有 8 种语言（仅商店文案），运行时只有 5 种。README 已在 1.4 说明分工，本任务是把 de/it/ko 补进运行时词典与语言下拉框。
+  - 改法：参照 en 分支翻译三份词典（可用机器翻译初稿），`normalize()`/`locale()`/`weekHeaders()` 同步补分支。
+  - 验收：切换到德/意/韩语后界面、日期、星期表头、问候语全部生效，无 key 直接显示的情况。
+
+---
+
+## 批次 4：工程化与打磨（可选）
+
+**状态：未开始**
+
+- [ ] **4.1 引入 ESLint（最小配置）**
+  - 改法：创建 `package.json`（`"private": true`）+ ESLint flat config（browser + webextensions 环境，规则先只开 `no-unused-vars`、`no-undef` 等基础项）；加 `npm run lint`；修掉报出的明显问题。
+  - 验收：`npm run lint` 零 error（warning 可保留）。
+
+- [ ] **4.2 渲染健壮性与性能**
+  - 涉及：`js/shortcuts.js` 的 `render()`
+  - 改法：① 待办勾选、天气刷新改为只更新对应卡片 DOM，不整格重建；② `render()` 加重入保护（渲染中再次调用则排队/合并）；③ 步骤 4 的图标网络加载从串行 for-await 改为并发（上限 3，复用 db.js 迁移的 worker 模式）。
+  - 验收：勾选待办时其他卡片无闪烁（图标 img 不重建）；快速连续切换分类无错乱；多图标首次加载明显变快。
+
+- [ ] **4.3 无障碍基础**
+  - 涉及：`js/categories.js` 渲染的分类项（div+click）、`newtab.html` 的搜索引擎选择器
+  - 改法：分类项加 `role="button"` `tabindex="0"` 并支持 Enter/Space 触发；搜索引擎选择器同理；模态框加 `role="dialog"` `aria-modal="true"` 与标题关联。
+  - 验收：仅用键盘（Tab/Enter/Esc）可完成：切换分类、换搜索引擎、打开并关闭设置。
+
+- [ ] **4.4 处置 theme-warm-preview.html**
+  - 现状：根目录未跟踪的暖色主题预览实验文件。
+  - 操作：**先询问用户**——A 实现为正式主题功能；B 移入 `docs/` 作为设计参考提交；C 删除。按用户答复执行，不要擅自删除。
+
+---
+
+## 完成记录
+
+| 批次 | 完成日期 | 备注 |
+|------|---------|------|
+| 0 | 2026-07-10 | perf 提交 `18d29bb`；docs 提交见本文件与 CLAUDE.md 的首次提交 |
+| 1 | | |
+| 2 | | |
+| 3 | | |
+| 4 | | |
