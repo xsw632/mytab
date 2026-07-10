@@ -43,7 +43,7 @@
   - 原理说明：popup 的 `chrome.tabs.query` 读当前标签的 title/url，用户点击 popup 即触发 `activeTab` 授权，无需 `tabs`；`chrome.tabs.create` 不需要权限。用户自定义的任意域名图标/壁纸仍可通过 `<img>`/CSS 背景正常显示（不受 host 权限限制），只是无法 fetch 缓存到离线库——代码已有回退（`getOrFetch` 失败返回原 URL、`saveFromUrl` 静默 catch），属可接受降级。`updateIconCandidates` 里 fetch 目标网站 HTML 解析图标的功能对未授权域名会失败，已有 catch，候选列表仍有 Google/DuckDuckGo/apple-touch-icon 兜底。
   - 验收：重新加载扩展后 ① popup"添加当前网站"能正确取到标题和 URL；② 天气组件能获取/刷新；③ 内置 Unsplash 壁纸能显示并离线缓存；④ 扩展详情页不再显示"所有网站"权限。
 
-- [ ] **1.2 清洗 emoji 数据**
+- [x] **1.2 清洗 emoji 数据**
   - 涉及：`js/shortcuts.js` 顶部 `emojis` 对象（约 15-19 行）
   - 问题：`nature` 数组混入字符串 `' eagles'`；`objects` 数组大量条目是中文词（'鼠标'、'砖'、'刀'、'扫帚'、'棺材'……）而非 emoji，且有重复。emoji 选择器会把这些文字直接显示出来。
   - 改法：`nature` 里 `' eagles'` 替换为 `'🦅'`；`objects` 整组替换为下面这份去重后的纯 emoji 列表：
