@@ -1771,3 +1771,5 @@ const Shortcuts = {
             .replace(/'/g, '&#39;');
     }
 };
+
+window.Shortcuts = Shortcuts;

@@ -106,7 +106,7 @@
 
 ## 批次 3：优化 —— 性能与体验
 
-**状态：进行中（3/5）**
+**状态：进行中（4/5）**
 
 - [x] **3.1 启动时只读一次存储**
   - 涉及：`js/app.js` 的 `init()`、`js/categories.js`/`js/shortcuts.js`/`js/settings.js` 各自的 `init()`
@@ -128,11 +128,12 @@
   - 验收：添加待办全程无浏览器原生弹窗；回车添加成功、Esc 取消；输入为空不添加。
   > 备注：新增 `showTodoInlineInput()`，todo-group 加 `data-scope` 定位；placeholder 复用 `todoAddTodayTitle/todoAddWeekTitle`，原仅供 prompt 用的 `promptAddTodoToday/Week` 两个 key 已从全部语言删除。
 
-- [ ] **3.4 运行时语言补齐（可选，工作量大可拆开）**
+- [x] **3.4 运行时语言补齐（可选，工作量大可拆开）**
   - 涉及：`js/i18n.js`、`newtab.html` 的 `languageSelect`
   - 现状：`_locales` 有 8 种语言（仅商店文案），运行时只有 5 种。README 已在 1.4 说明分工，本任务是把 de/it/ko 补进运行时词典与语言下拉框。
   - 改法：参照 en 分支翻译三份词典（可用机器翻译初稿），`normalize()`/`locale()`/`weekHeaders()` 同步补分支。
   - 验收：切换到德/意/韩语后界面、日期、星期表头、问候语全部生效，无 key 直接显示的情况。
+  > 备注：验收时发现预存 bug——`Categories`/`Shortcuts` 为顶层 `const`，不挂 window，settings.js 中 6 处 `window.Categories?.xxx`/`window.Shortcuts?.xxx` 防御调用一直静默跳过，导致切换语言后小组件文案（含日历星期表头）不即时刷新。已按 i18n.js/db.js 的现有约定在两模块底部补 `window.X = X` 挂载修复；Node 脚本校验 8 种语言 124 个 key 集合完全一致。
 
 - [ ] **3.5 数据导出/导入备份**
   - 背景：2026-07-10 用户误删扩展导致 `chrome.storage.local` 数据全部丢失，靠 7/7 的系统还原点卷影副本才找回（副本与提取结果在 `D:\mytab-recovery\`）。需要应用内备份能力避免再次发生。**用户可随时指定优先做本任务，不必等批次 2 完成。**
