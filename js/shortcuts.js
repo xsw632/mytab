@@ -1839,8 +1839,8 @@ const Shortcuts = {
                     addCandidate(iconUrl, -1); // 最高优先级
                 }
 
-                // 查找大尺寸 icon
-                const largeIcons = doc.querySelectorAll('link[rel="icon"][sizes], link[rel="shortcut icon"]');
+                // 查找其余 icon 声明（rel~= 按词匹配，兼容 "icon shortcut"/"shortcut icon" 等词序）
+                const largeIcons = doc.querySelectorAll('link[rel~="icon"]');
                 largeIcons.forEach(link => {
                     const href = link.getAttribute('href');
                     if (href) {
