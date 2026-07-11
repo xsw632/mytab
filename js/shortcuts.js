@@ -409,7 +409,9 @@ const Shortcuts = {
     },
 
     /**
-     * 图标源降级链：google favicon → google 主域名 → duckduckgo（与 <img> error 链同序）。
+     * 图标源降级链：目标站自己的 favicon.ico → google favicon → duckduckgo。
+     * 国内网络下 google/duckduckgo 源常年不通（每个白等 4 秒超时），
+     * 目标站能打开则它自己的 favicon 必然可达，所以排最前。
      * 非 google favicon 的自定义 URL 没有降级链，只返回自身。
      */
     getIconFallbackUrls(primaryUrl) {
@@ -421,6 +423,12 @@ const Shortcuts = {
                 if (!domain) return urls;
                 const parts = domain.split('.');
                 const base = parts.length > 2 ? parts.slice(-2).join('.') : domain;
+                urls.length = 0;
+                urls.push(`https://${domain}/favicon.ico`);
+                if (base !== domain) {
+                    urls.push(`https://${base}/favicon.ico`);
+                }
+                urls.push(primaryUrl);
                 if (base !== domain) {
                     urls.push(`https://www.google.com/s2/favicons?domain=${base}&sz=128`);
                 }
