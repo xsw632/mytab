@@ -465,31 +465,67 @@ const Shortcuts = {
             return;
         }
 
+        const tryApply = async (candidate) => {
+            // 超时中断，避免不可达的图标源（如被墙的 google favicon）挂起 worker 几十秒
+            const response = await fetch(candidate, { signal: AbortSignal.timeout(4000) });
+            if (!response.ok) return false;
+            const blob = await response.blob();
+            // 防御被劫持网络（如认证门户）返回 200 + HTML 页面污染缓存
+            if (!blob.size || blob.type.startsWith('text/')) return false;
+
+            await ImageDB.saveImage(url, blob);
+            shortcut.iconCached = true;
+            img.src = ImageDB.getObjectUrl(url, blob);
+            img.dataset.cached = 'true';
+            delete img.dataset.needFetch;
+
+            console.log(`[Shortcuts] Icon fetched and cached: ${shortcut.name} (via ${candidate})`);
+            return true;
+        };
+
         for (const candidate of this.getIconFallbackUrls(url)) {
             try {
-                // 超时中断，避免不可达的图标源（如被墙的 google favicon）挂起 worker 几十秒
-                const response = await fetch(candidate, { signal: AbortSignal.timeout(4000) });
-                if (!response.ok) continue;
-                const blob = await response.blob();
-                // 防御被劫持网络（如认证门户）返回 200 + HTML 页面污染缓存
-                if (!blob.size || blob.type.startsWith('text/')) continue;
-
-                await ImageDB.saveImage(url, blob);
-                shortcut.iconCached = true;
-                img.src = ImageDB.getObjectUrl(url, blob);
-                img.dataset.cached = 'true';
-                delete img.dataset.needFetch;
-
-                console.log(`[Shortcuts] Icon fetched and cached: ${shortcut.name} (via ${candidate})`);
-                return;
+                if (await tryApply(candidate)) return;
             } catch (e) {
                 console.warn(`[Shortcuts] Icon source failed: ${candidate}`, e?.message || e);
             }
         }
 
+        // 兜底：抓站点首页解析 <link rel="icon"> 声明的图标地址
+        // （部分站点图标不在 /favicon.ico，如 favicon.png 等非标准路径）
+        try {
+            const declared = await this.findDeclaredIconUrl(url);
+            if (declared && await tryApply(declared)) return;
+        } catch (e) {
+            console.warn('[Shortcuts] Page icon fallback failed:', e?.message || e);
+        }
+
         // 所有源的 fetch 都失败，交给 <img> 直接加载，失败会走 error 降级链
         img.src = url;
         delete img.dataset.needFetch;
+    },
+
+    /**
+     * 抓取站点首页 HTML，解析 <link rel=...icon...> 声明的图标 URL（相对路径按页面地址解析）。
+     * 仅对 auto 图标（google favicon key）生效；解析不到返回 null。
+     */
+    async findDeclaredIconUrl(primaryUrl) {
+        const u = new URL(primaryUrl);
+        if (u.hostname !== 'www.google.com' || u.pathname !== '/s2/favicons') return null;
+        const domain = u.searchParams.get('domain');
+        if (!domain) return null;
+
+        const pageUrl = `https://${domain}/`;
+        const resp = await fetch(pageUrl, { signal: AbortSignal.timeout(4000) });
+        if (!resp.ok) return null;
+        const html = await resp.text();
+
+        const linkTag = html.match(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]*>/i);
+        if (!linkTag) return null;
+        const href = linkTag[0].match(/href=["']([^"']+)["']/i);
+        if (!href || !href[1]) return null;
+
+        return new URL(href[1], resp.url || pageUrl).href;
     },
 
     /**
