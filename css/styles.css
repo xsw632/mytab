@@ -85,6 +85,7 @@ body {
 /* Sidebar */
 .sidebar {
   width: var(--sidebar-width);
+  flex-shrink: 0;
   height: 100%;
   background: var(--surface);
   border-right: 1px solid var(--border-color);
@@ -162,6 +163,7 @@ body {
 
 .category-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 12px 8px;
 }
@@ -236,11 +238,17 @@ body {
 /* Content Area */
 .content {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 40px 60px;
   overflow-y: auto;
+}
+
+/* Keep sections at their natural height when zoom reduces the viewport. */
+.content > section {
+  flex-shrink: 0;
 }
 
 /* Clock Section */
@@ -295,6 +303,7 @@ body {
 
 .search-engine-selector {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
   padding: 10px 12px;
@@ -319,6 +328,7 @@ body {
 
 .search-input {
   flex: 1;
+  min-width: 0;
   padding: 14px 16px;
   border: none;
   background: transparent;
@@ -332,6 +342,7 @@ body {
 }
 
 .search-btn {
+  flex-shrink: 0;
   padding: 12px 20px;
   background: var(--primary-color);
   border: none;
@@ -393,6 +404,8 @@ body {
 .shortcuts-section {
   width: 100%;
   max-width: 900px;
+  container-type: inline-size;
+  container-name: shortcuts;
 }
 
 .shortcuts-header {
@@ -407,7 +420,7 @@ body {
 
 .shortcuts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(90px, 100%), 1fr));
   gap: 16px;
   margin-bottom: 24px;
   grid-auto-flow: dense;
@@ -1263,12 +1276,23 @@ body {
 }
 
 /* Responsive */
+/* Widget spans must fit the available content width, including the sidebar. */
+@container shortcuts (max-width: 407px) {
+  .widget-size-8 {
+    grid-column: span 2;
+  }
+}
+
+@container shortcuts (max-width: 195px) {
+  .widget-size-4,
+  .widget-size-8 {
+    grid-column: span 1;
+  }
+}
+
 @media (max-width: 768px) {
   .sidebar {
-    position: fixed;
-    left: 0;
-    top: 0;
-    z-index: 200;
+    width: min(var(--sidebar-width), 40vw);
   }
 
   .content {
@@ -1284,7 +1308,7 @@ body {
   }
 
   .shortcuts-grid {
-    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(90px, 100%), 1fr));
     gap: 12px;
   }
 
