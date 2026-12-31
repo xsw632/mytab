@@ -58,7 +58,7 @@
             </svg>
           </div>
           <input type="text" class="search-input" id="searchInput" placeholder="搜索内容..." autocomplete="off" data-i18n-placeholder="searchPlaceholder">
-          <button class="search-btn" id="searchBtn">
+          <button class="search-btn" id="searchBtn" data-i18n-title="search">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="11" cy="11" r="8" />
               <path d="M21 21l-4.35-4.35" />
@@ -68,19 +68,19 @@
         <!-- 搜索引擎下拉菜单 -->
         <div class="search-engine-dropdown" id="searchEngineDropdown">
           <div class="search-engine-option" data-engine="google" role="button" tabindex="0">
-            <img src="https://www.google.com/favicon.ico" alt="Google">
+            <img alt="Google">
             <span>Google</span>
           </div>
           <div class="search-engine-option" data-engine="bing" role="button" tabindex="0">
-            <img src="https://www.bing.com/favicon.ico" alt="Bing">
+            <img alt="Bing">
             <span>Bing</span>
           </div>
           <div class="search-engine-option" data-engine="baidu" role="button" tabindex="0">
-            <img src="https://www.baidu.com/favicon.ico" alt="百度">
+            <img alt="百度">
             <span>百度</span>
           </div>
           <div class="search-engine-option" data-engine="duckduckgo" role="button" tabindex="0">
-            <img src="https://duckduckgo.com/favicon.ico" alt="DuckDuckGo">
+            <img alt="DuckDuckGo">
             <span>DuckDuckGo</span>
           </div>
         </div>
@@ -108,11 +108,11 @@
   </button>
 
   <!-- 设置模态框 -->
-  <div class="modal-overlay" id="settingsModal">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+  <dialog class="modal-overlay" id="settingsModal" aria-labelledby="settingsModalTitle">
+    <div class="modal">
       <div class="modal-header">
         <h2 id="settingsModalTitle" data-i18n="settingsTitle">设置</h2>
-        <button class="btn-close" id="closeSettings">
+        <button class="btn-close" id="closeSettings" data-i18n-title="close">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M18 6L6 18M6 6l12 12" />
           </svg>
@@ -208,14 +208,14 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- 添加快捷方式模态框 -->
-  <div class="modal-overlay" id="shortcutModal">
-    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
+  <dialog class="modal-overlay" id="shortcutModal" aria-labelledby="shortcutModalTitle">
+    <div class="modal modal-sm">
       <div class="modal-header">
         <h2 id="shortcutModalTitle" data-i18n="addShortcutTitle">添加快捷方式</h2>
-        <button class="btn-close" id="closeShortcutModal">
+        <button class="btn-close" id="closeShortcutModal" data-i18n-title="close">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M18 6L6 18M6 6l12 12" />
           </svg>
@@ -328,14 +328,14 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- 添加分类模态框 -->
-  <div class="modal-overlay" id="categoryModal">
-    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+  <dialog class="modal-overlay" id="categoryModal" aria-labelledby="categoryModalTitle">
+    <div class="modal modal-sm">
       <div class="modal-header">
         <h2 id="categoryModalTitle" data-i18n="categoryAddTitle">➕ 添加分类</h2>
-        <button class="btn-close" id="closeCategoryModal">
+        <button class="btn-close" id="closeCategoryModal" data-i18n-title="close">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M18 6L6 18M6 6l12 12" />
           </svg>
@@ -368,7 +368,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- 右键菜单 -->
   <div class="context-menu" id="contextMenu">

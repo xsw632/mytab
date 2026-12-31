@@ -62,6 +62,7 @@ test('首次打开弹窗有首页，通过弹窗添加、选中分类、编辑�
     await popup.goto(new URL('popup.html', page.url()).href);
     await popup.waitForFunction(() => document.querySelector('#categorySelector').value === 'home');
     assert.equal(await popup.textContent('#categoryCount'), '1');
+    assert.equal(await popup.textContent('#extensionVersion'), require('../manifest.json').version);
     await popup.close();
 
     await page.click('#addCategoryBtn');
@@ -731,4 +732,135 @@ test('删除分类按原有混合顺序移回首页，置顶和首页原顺序�
     await page.reload();
     await ready(page);
     assert.deepEqual(await order(), ['pin', '1', '2', '3', '4', '5', '6', 'first', 's', 'bottom']);
+});
+
+test('默认首页和未打开设置时切换语言均无外部资源请求，打开设置才加载壁纸预览', async t => {
+    const { ctx, page } = await profile(t);
+    const resources = () => page.evaluate(() => performance.getEntriesByType('resource')
+        .map(entry => entry.name).filter(url => /^https?:/.test(url)));
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(await resources(), []);
+    await page.evaluate(() => Settings.change({ language: 'en', searchEngine: 'bing' }));
+    await page.evaluate(() => Promise.all([...document.querySelectorAll('.search-section img')].map(img => img.decode())));
+    assert.equal(await page.locator('#wallpaperGrid > *').count(), 0);
+    assert.deepEqual(await resources(), []);
+    assert.equal(await page.getAttribute('#searchEngineIcon', 'alt'), 'Bing');
+    const thumbnails = [];
+    ctx.on('request', req => {
+        if (req.url().includes('images.unsplash.com/') && req.url().includes('w=300')) thumbnails.push(req.url());
+    });
+    await page.click('#settingsBtn');
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.includes('w=300')));
+    await page.waitForLoadState('networkidle');
+    const count = thumbnails.length;
+    assert.ok(count > 0);
+    await page.keyboard.press('Escape');
+    await page.click('#settingsBtn');
+    await page.selectOption('#languageSelect', 'zh_CN');
+    await page.waitForFunction(() => I18N.current === 'zh_CN');
+    assert.equal(thumbnails.length, count);
+});
+
+test('键盘能打开添加入口、选择壁纸和关闭弹窗，焦点不会进入背景', async t => {
+    const { page } = await profile(t);
+    const active = () => page.evaluate(() => document.activeElement.id);
+    await page.focus('#settingsBtn');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#settingsModal.show');
+    assert.equal(await active(), 'closeSettings');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await active(), 'importDataBtn');
+    await page.keyboard.press('Tab');
+    assert.equal(await active(), 'closeSettings');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), 'gradient1');
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => Settings.settings.wallpaper === 'gradient1');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), 'gradient1');
+    await page.keyboard.press('Escape');
+    assert.equal(await active(), 'settingsBtn');
+    await page.focus('#addShortcutBtn');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#shortcutModal.show');
+    assert.equal(await active(), 'shortcutName');
+    await page.keyboard.press('Escape');
+    assert.equal(await active(), 'addShortcutBtn');
+    await page.click('#addCategoryBtn');
+    assert.equal(await active(), 'categoryName');
+    await page.click('#cancelCategory');
+    assert.equal(await active(), 'addCategoryBtn');
+});
+
+test('输入法选词时回车不搜索，确认后只搜索一次，默认浅色背景使用深色标题', async t => {
+    const { page } = await profile(t);
+    await page.evaluate(() => {
+        window.searches = 0;
+        App.doSearch = () => { window.searches++; };
+    });
+    await page.fill('#searchInput', '输入法');
+    await page.dispatchEvent('#searchInput', 'keydown', { key: 'Enter', isComposing: true });
+    assert.equal(await page.evaluate(() => window.searches), 0);
+    await page.press('#searchInput', 'Enter');
+    assert.equal(await page.evaluate(() => window.searches), 1);
+    const colors = () => page.evaluate(() => ['a .shortcut-name', '#addShortcutBtn .shortcut-name']
+        .map(selector => getComputedStyle(document.querySelector(selector)).color));
+    const plain = await colors();
+    assert.ok(plain.every(color => color !== 'rgb(255, 255, 255)'));
+    await page.evaluate(() => Settings.change({ wallpaper: 'gradient1' }));
+    assert.notDeepEqual(await colors(), plain);
+    await page.evaluate(() => Settings.change({ wallpaper: 'none' }));
+    assert.deepEqual(await colors(), plain);
+});
+
+test('本地文件不请求网络图标，自动图标不会把多段域名截成公共后缀', async t => {
+    const { ctx, page } = await profile(t);
+    const requests = [];
+    ctx.on('request', req => { if (/^https?:/.test(req.url())) requests.push(req.url()); });
+    await page.evaluate(async () => {
+        await App.commit(['shortcuts'], data => data.shortcuts.push({
+            id: 'file', name: 'Document', icon: 'auto', categoryId: 'home', url: 'file:///C:/test/document.html'
+        }));
+        await Shortcuts.updateIconCandidates('file:///C:/test/document.html');
+    });
+    await page.reload();
+    await ready(page);
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(requests, []);
+    assert.equal(await page.textContent('#icon-file .emoji'), 'D');
+    const urls = await page.evaluate(() => {
+        const candidates = host => Shortcuts.getIconFallbackUrls(Shortcuts.getIconCacheKey({ url: 'https://' + host }));
+        return [candidates('example.co.uk'), candidates('www.example.com.cn')];
+    });
+    assert.ok(urls[0].includes('https://example.co.uk/favicon.ico'));
+    assert.ok(urls[1].includes('https://example.com.cn/favicon.ico'));
+    assert.ok(!urls.flat().some(url => /[=/](co\.uk|com\.cn)([&/]|\.ico)/.test(url)));
+});
+
+test('本地图标保存期间打开另一条快捷方式，迟到的上传只更新原目标并保留新草稿', async t => {
+    const { page } = await profile(t);
+    await page.evaluate(() => {
+        const save = ImageDB.saveImage.bind(ImageDB);
+        ImageDB.saveImage = async (key, blob) => {
+            if (key.startsWith('local-')) await new Promise(resolve => { window.resumeUpload = resolve; });
+            return save(key, blob);
+        };
+        Shortcuts.edit('1');
+    });
+    const picker = page.waitForEvent('filechooser');
+    await page.click('.icon-option[data-type=upload]');
+    await (await picker).setFiles({ name: 'icon.png', mimeType: 'image/png', buffer: png });
+    await page.click('#saveShortcut');
+    await page.waitForFunction(() => window.resumeUpload);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => Shortcuts.edit('2'));
+    await page.fill('#shortcutName', '正在编辑另一条');
+    await page.evaluate(() => window.resumeUpload());
+    await page.waitForFunction(() => !Shortcuts.isSaving);
+    const { shortcuts } = await read(page);
+    assert.match(shortcuts[0].icon, /^local-/);
+    assert.equal(shortcuts[1].icon, 'builtin:github');
+    assert.equal(shortcuts[1].name, 'GitHub');
+    assert.equal(await page.isVisible('#shortcutModal.show'), true);
+    assert.equal(await page.inputValue('#shortcutName'), '正在编辑另一条');
 });

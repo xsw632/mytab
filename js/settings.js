@@ -44,22 +44,22 @@ const Settings = {
         google: {
             name: 'Google',
             url: 'https://www.google.com/search?q=',
-            icon: 'https://www.google.com/favicon.ico'
+            icon: 'images/builtin/google.svg'
         },
         bing: {
             name: 'Bing',
             url: 'https://www.bing.com/search?q=',
-            icon: 'https://www.bing.com/favicon.ico'
+            icon: 'images/builtin/bing.svg'
         },
         baidu: {
             name: '百度',
             url: 'https://www.baidu.com/s?wd=',
-            icon: 'https://www.baidu.com/favicon.ico'
+            icon: 'images/builtin/baidu.svg'
         },
         duckduckgo: {
             name: 'DuckDuckGo',
             url: 'https://duckduckgo.com/?q=',
-            icon: 'https://duckduckgo.com/favicon.ico'
+            icon: 'images/builtin/duckduckgo.svg'
         }
     },
 
@@ -72,7 +72,9 @@ const Settings = {
         this.settings = data.settings;
         console.log('Loaded settings:', this.settings);
         this.applySettings({ skipWallpaper });
-        this.renderWallpaperGrid();
+        for (const option of document.querySelectorAll('.search-engine-option')) {
+            option.querySelector('img').src = this.searchEngines[option.dataset.engine].icon;
+        }
         this.bindEvents();
         console.log('Settings initialized');
     },
@@ -127,6 +129,7 @@ const Settings = {
         const customWp = this.settings.customWallpaper;
         const wp = this.wallpapers.find(w => w.id === wpId);
         const wpUrl = customWp || (wp ? wp.url : '');
+        document.body.classList.toggle('has-wallpaper', !!wpUrl);
 
         console.log('Applying wallpaper:', wpId);
 
@@ -138,14 +141,12 @@ const Settings = {
             return;
         }
 
+        overlayEl.style.background = 'rgba(15, 23, 42, 0.15)';
         if (wpUrl.startsWith('linear-gradient') || wpUrl.startsWith('radial-gradient')) {
             // 渐变
             wallpaperEl.style.background = wpUrl;
-            overlayEl.style.background = 'rgba(255, 255, 255, 0.1)';
         } else {
             // 图片处理逻辑
-            overlayEl.style.background = 'rgba(255, 255, 255, 0)';
-
             let finalUrl = wpUrl;
 
             // 尝试从缓存获取 Blob
@@ -163,6 +164,7 @@ const Settings = {
                     } else if (!navigator.onLine) {
                         // 离线且没有缓存，使用默认背景
                         console.log('Offline and no cached wallpaper, using default');
+                        document.body.classList.remove('has-wallpaper');
                         overlayEl.style.background = 'rgba(248, 250, 252, 0.95)';
                         return;
                     }
@@ -361,38 +363,35 @@ const Settings = {
      */
     renderWallpaperGrid() {
         const container = document.getElementById('wallpaperGrid');
-        if (!container) return;
+        if (!container?.closest('dialog[open]')) return;
 
-        const currentWpId = this.settings.wallpaper || 'none';
-
-        container.innerHTML = this.wallpapers.map(wp => {
-            const name = wp.id === 'none' ? I18N.t('popupWallpaperNone')
-                : wp.id.startsWith('gradient') ? I18N.format('gradientName', { n: wp.id.slice(8) })
-                    : I18N.t(wp.id);
-            const isActive = currentWpId === wp.id && !this.settings.customWallpaper;
-            let styleAttr = '';
-
-            if (wp.id === 'none') {
-                styleAttr = '';
-            } else if (wp.url.startsWith('linear-gradient')) {
-                styleAttr = `background: ${wp.url}`;
-            } else {
-                // 生成缩略图链接 (300px) - 使用正则确保替换任意分辨率
-                let thumbUrl = wp.url;
-                if (thumbUrl.includes('unsplash.com')) {
-                    thumbUrl = thumbUrl.replace(/w=\d+/, 'w=300').replace(/q=\d+/, 'q=80');
+        // 首次打开才创建缩略图。语言和选中状态变化时复用节点，避免重复请求和焦点丢失。
+        if (!container.childElementCount) {
+            for (const wp of this.wallpapers) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'wallpaper-option';
+                button.dataset.id = wp.id;
+                if (wp.id === 'none') button.classList.add('none');
+                else if (wp.url.startsWith('linear-gradient')) button.style.backgroundImage = wp.url;
+                else {
+                    const thumb = new URL(wp.url);
+                    thumb.searchParams.set('w', '300');
+                    button.style.backgroundImage = `url("${thumb}")`;
                 }
-                const escapedUrl = thumbUrl.replace(/'/g, "\\'");
-                styleAttr = `background: url('${escapedUrl}') center center / cover no-repeat`;
+                container.append(button);
             }
-
-            return `
-        <div class="wallpaper-option ${isActive ? 'active' : ''} ${wp.id === 'none' ? 'none' : ''}" 
-             data-id="${wp.id}" style="${styleAttr}" title="${Shortcuts.escapeHtml(name)}">
-          ${wp.id === 'none' ? Shortcuts.escapeHtml(name) : ''}
-        </div>
-      `;
-        }).join('');
+        }
+        for (const button of container.children) {
+            const id = button.dataset.id;
+            const active = id === this.settings.wallpaper && !this.settings.customWallpaper;
+            const name = id === 'none' ? I18N.t('popupWallpaperNone')
+                : id.startsWith('gradient') ? I18N.format('gradientName', { n: id.slice(8) }) : I18N.t(id);
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+            button.title = name;
+            if (id === 'none') button.textContent = name;
+        }
     },
 
     /**
@@ -408,15 +407,15 @@ const Settings = {
         // 打开设置
         if (settingsBtn) {
             settingsBtn.addEventListener('click', () => {
-                console.log('Opening settings modal');
-                settingsModal.classList.add('show');
+                App.openModal(settingsModal, closeBtn);
+                this.renderWallpaperGrid();
             });
         }
 
         // 关闭设置
         if (closeBtn) {
             closeBtn.addEventListener('click', () => {
-                settingsModal.classList.remove('show');
+                App.closeModal(settingsModal);
             });
         }
 
@@ -424,7 +423,7 @@ const Settings = {
         if (settingsModal) {
             settingsModal.addEventListener('click', (e) => {
                 if (e.target === settingsModal) {
-                    settingsModal.classList.remove('show');
+                    App.closeModal(settingsModal);
                 }
             });
         }

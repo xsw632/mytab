@@ -142,7 +142,7 @@ const Storage = {
     return this.withLock(async () => {
       const data = await this.getAll();
       // popup 只新增快捷方式，未加载 ImageDB。
-      const previousKeys = keys.includes('shortcuts') && window.ImageDB && this.localIconKeys(data);
+      const previousKeys = keys.includes('shortcuts') && globalThis.ImageDB && this.localIconKeys(data);
       if (change(data) === false) return null;
       const values = Object.fromEntries(keys.map(key => [key, data[key]]));
       await this.write(values);

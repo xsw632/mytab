@@ -31,26 +31,22 @@ const Shortcuts = {
         this.render();
     },
 
-    /**
-     * Helper: Generate consistent cache key for a shortcut
-     * 规范化 hostname，确保缓存 key 一致
-     */
-    getIconCacheKey(shortcut) {
-        if (shortcut.icon === 'auto' || !shortcut.icon) {
-            try {
-                // Ensure valid URL before parsing
-                let urlStr = shortcut.url;
-                if (!urlStr.startsWith('http')) urlStr = 'https://' + urlStr;
-                const u = new URL(urlStr);
-                // 规范化：保留原始 hostname（包括 www.）
-                // 用户输入的 URL 是什么就用什么
-                return `https://www.google.com/s2/favicons?domain=${u.hostname}&sz=128`;
-            } catch (e) {
-                console.warn('[Shortcuts] Invalid URL for key generation:', shortcut.url);
-                return null;
-            }
+    // 兼容手动输入的裸域名。文件地址没有可用于联网取图的站点。
+    iconPageUrl(url) {
+        if (!url) return null;
+        try {
+            const explicit = /^[a-z][\w+.-]*:\/\//i.test(url) || /^file:/i.test(url);
+            const page = new URL(explicit ? url : 'https://' + url);
+            return ['http:', 'https:'].includes(page.protocol) ? page : null;
+        } catch {
+            return null;
         }
-        return shortcut.icon; // Custom URL or local-ID
+    },
+
+    getIconCacheKey(shortcut) {
+        if (shortcut.icon && shortcut.icon !== 'auto') return shortcut.icon;
+        const page = this.iconPageUrl(shortcut.url);
+        return page ? `https://www.google.com/s2/favicons?domain=${page.hostname}&sz=128` : null;
     },
 
     /**
@@ -173,14 +169,14 @@ const Shortcuts = {
 
         const addLabel = window.I18N ? I18N.t('addShortcut') : '添加快捷';
         const addBtnHtml = `
-      <div class="shortcut-card btn-add-shortcut" id="addShortcutBtn">
-        <div class="shortcut-icon" style="border: 2px dashed rgba(255,255,255,0.2); background: transparent;">
+      <button type="button" class="shortcut-card btn-add-shortcut" id="addShortcutBtn">
+        <span class="shortcut-icon">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="opacity: 0.5;">
             <path d="M12 5v14M5 12h14" />
           </svg>
-        </div>
+        </span>
         <span class="shortcut-name">${this.escapeHtml(addLabel)}</span>
-      </div>
+      </button>
     `;
 
         container.innerHTML = itemsHtml + addBtnHtml;
@@ -284,8 +280,8 @@ const Shortcuts = {
             if (u.hostname === 'www.google.com' && u.pathname === '/s2/favicons') {
                 const domain = u.searchParams.get('domain') || '';
                 if (!domain) return urls;
-                const parts = domain.split('.');
-                const base = parts.length > 2 ? parts.slice(-2).join('.') : domain;
+                // 不按最后两段猜测主域名，避免把 example.co.uk 截成 co.uk。
+                const base = domain.replace(/^www\./, '');
                 urls.length = 0;
                 urls.push(`https://${domain}/favicon.ico`);
                 if (base !== domain) {
@@ -1020,15 +1016,9 @@ const Shortcuts = {
                     const iconUrl = new URL(src);
                     let hostname = '';
 
-                    const getBaseDomain = (host) => {
-                        const parts = host.split('.');
-                        if (parts.length > 2) return parts.slice(-2).join('.');
-                        return host;
-                    };
-
                     if (src.includes('google.com') && src.includes('sz=128')) {
-                        hostname = iconUrl.searchParams.get('domain');
-                        const baseDomain = getBaseDomain(hostname);
+                        hostname = iconUrl.searchParams.get('domain') || '';
+                        const baseDomain = hostname.replace(/^www\./, '');
                         if (hostname && baseDomain !== hostname) {
                             target.src = `https://www.google.com/s2/favicons?domain=${baseDomain}&sz=128`;
                             return;
@@ -1040,7 +1030,7 @@ const Shortcuts = {
                     if (src.includes('duckduckgo.com')) {
                         const pathParts = iconUrl.pathname.split('/');
                         hostname = pathParts[pathParts.length - 1].replace('.ico', '');
-                        const baseDomain = getBaseDomain(hostname);
+                        const baseDomain = hostname.replace(/^www\./, '');
                         if (hostname && baseDomain !== hostname) {
                             target.src = `https://icons.duckduckgo.com/ip3/${baseDomain}.ico`;
                             return;
@@ -1212,6 +1202,8 @@ const Shortcuts = {
             const activeOption = document.querySelector('.icon-option.active');
             const type = activeOption ? activeOption.dataset.type : 'auto';
 
+            // 保存期间可以关闭并打开另一条记录。异步任务只操作点击保存时的编辑会话。
+            const editor = this.editor;
             const id = idInput.value;
             const categoryId = Categories.currentCategory;
             let icon = iconInput.value.trim() || 'auto';
@@ -1259,10 +1251,10 @@ const Shortcuts = {
                 }
             }
             if (id && type === 'upload' && !uploadedKey && uploadInput.dataset.keep === 'true') {
-                icon = this.editingShortcut.icon;
+                icon = editor.shortcut.icon;
             }
             const saved = id
-                ? await App.commitEdit('shortcuts', this.editingShortcut, { name, url, icon }, {
+                ? await App.commitEdit('shortcuts', editor.shortcut, { name, url, icon }, {
                     fields: item => ({ name: item.name, url: item.url, icon: item.icon || 'auto' })
                 })
                 : await App.commit(['shortcuts'], data => {
@@ -1274,7 +1266,7 @@ const Shortcuts = {
                 });
             // 旧图由写锁内的引用检查回收。写入失败时只清理本次上传。
             if (!saved && uploadedKey) ImageDB.deleteImage(uploadedKey).catch(console.error);
-            if (saved) this.hideModal();
+            if (saved && this.editor === editor) this.hideModal();
         } finally {
             this.isSaving = false;
             if (saveBtn) saveBtn.disabled = false;
@@ -1355,7 +1347,8 @@ const Shortcuts = {
 
         try {
             const id = idInput.value;
-            const type = id ? this.editingWidget.type : typeEl.value;
+            const editor = this.editor;
+            const type = id ? editor.widget.type : typeEl.value;
             const size = (sizeEl?.value === '4') ? '4' : '8';
             const title = titleEl.dataset.automatic === 'true' ? '' : titleEl.value.trim();
 
@@ -1386,7 +1379,7 @@ const Shortcuts = {
             const categoryId = Categories.currentCategory;
             const widget = { type, size, title, data };
             const saved = id
-                ? await App.commitEdit('widgets', this.editingWidget, this.widgetFields(widget), {
+                ? await App.commitEdit('widgets', editor.widget, this.widgetFields(widget), {
                     fields: this.widgetFields, apply: this.applyWidgetChanges
                 })
                 : await App.commit(['widgets'], latest => {
@@ -1397,7 +1390,7 @@ const Shortcuts = {
                     });
                 });
             // 渲染时会自动刷新未缓存的天气。
-            if (saved) this.hideModal();
+            if (saved && this.editor === editor) this.hideModal();
         } finally {
             this.isSaving = false;
             if (saveBtn) saveBtn.disabled = false;
@@ -1417,6 +1410,7 @@ const Shortcuts = {
      * 显示模态框
      */
     showModal(arg = null) {
+        this.editor = {};
         const getEl = (id) => document.getElementById(id);
         const modal = getEl('shortcutModal');
         const title = getEl('shortcutModalTitle');
@@ -1488,7 +1482,7 @@ const Shortcuts = {
             if (id) {
                 const widget = this.widgets.find(w => w.id === id);
                 if (!widget) return;
-                this.editingWidget = structuredClone(widget);
+                this.editor.widget = structuredClone(widget);
                 title.textContent = window.I18N ? I18N.t('editWidgetTitle') : '编辑小组件';
                 if (widgetIdInput) widgetIdInput.value = widget.id;
                 if (widgetType) widgetType.value = widget.type || 'note';
@@ -1508,15 +1502,14 @@ const Shortcuts = {
                 if (widgetTitle && widgetType) widgetTitle.value = this.getDefaultWidgetTitle(widgetType.value || 'note');
             }
 
-            modal.classList.add('show');
-            widgetTitle?.focus();
+            App.openModal(modal, widgetTitle);
             return;
         }
 
         if (id) {
             const shortcut = this.shortcuts.find(s => s.id === id);
             if (!shortcut) return;
-            this.editingShortcut = structuredClone(shortcut);
+            this.editor.shortcut = structuredClone(shortcut);
             title.textContent = window.I18N ? I18N.t('editShortcutTitle') : '编辑快捷方式';
             nameInput.value = shortcut.name;
             urlInput.value = shortcut.url;
@@ -1573,8 +1566,7 @@ const Shortcuts = {
             iconInput.value = '';
         }
 
-        modal.classList.add('show');
-        nameInput.focus();
+        App.openModal(modal, nameInput);
     },
 
     setAddItemTab(tab) {
@@ -1601,9 +1593,10 @@ const Shortcuts = {
      * 隐藏模态框
      */
     hideModal() {
+        this.editor = null;
         this.iconCandidateRequestId++;
         const modal = document.getElementById('shortcutModal');
-        modal.classList.remove('show');
+        App.closeModal(modal);
     },
 
     /**
@@ -1617,15 +1610,13 @@ const Shortcuts = {
 
         const requestId = ++this.iconCandidateRequestId;
 
-        let hostname = '';
-        let fullUrl = url;
-        try {
-            if (!url.startsWith('http')) fullUrl = 'https://' + url;
-            hostname = new URL(fullUrl).hostname;
-        } catch (e) {
+        const page = this.iconPageUrl(url);
+        if (!page) {
+            container.replaceChildren();
             container.style.display = 'none';
             return;
         }
+        const { hostname, href: fullUrl } = page;
 
         container.style.display = 'grid';
         container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 10px; font-size: 12px; color: var(--text-muted);">${this.escapeHtml(t('iconsFetching', '正在获取图标...'))}</div>`;

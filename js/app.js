@@ -199,6 +199,20 @@ const App = {
         return num.toString().padStart(2, '0');
     },
 
+    openModal(modal, initialFocus) {
+        // 原生对话框使背景不可交互。保存入口 ID，网格重建后仍能找到同一按钮。
+        modal.dataset.opener = document.activeElement.id;
+        modal.classList.add('show');
+        modal.showModal();
+        initialFocus.focus();
+    },
+
+    closeModal(modal) {
+        modal.classList.remove('show');
+        modal.close();
+        if (modal.dataset.opener) document.getElementById(modal.dataset.opener)?.focus();
+    },
+
     /**
      * 绑定事件
      */
@@ -221,7 +235,7 @@ const App = {
 
         // 搜索功能
         searchInput?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 this.doSearch();
             }
         });
@@ -295,14 +309,27 @@ const App = {
             hideMenus();
         });
 
-        // ESC 关闭模态框、搜索引擎下拉和右键菜单
+        // 通过关闭按钮统一清理弹窗状态，包括仍在加载的图标候选。
+        document.querySelectorAll('dialog.modal-overlay').forEach(modal => {
+            modal.addEventListener('cancel', e => {
+                e.preventDefault();
+                modal.querySelector('.btn-close').click();
+            });
+            modal.addEventListener('keydown', e => {
+                if (e.key !== 'Tab') return;
+                const focusable = [...modal.querySelectorAll('button, input, textarea, select, [tabindex]')]
+                    .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+                const first = focusable[0];
+                const last = focusable.at(-1);
+                if (e.target === (e.shiftKey ? first : last)) {
+                    e.preventDefault();
+                    (e.shiftKey ? last : first).focus();
+                }
+            });
+        });
+
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                document.querySelectorAll('.modal-overlay.show').forEach(modal => {
-                    modal.classList.remove('show');
-                });
-                hideMenus();
-            }
+            if (e.key === 'Escape' && !e.isComposing) hideMenus();
         });
     },
 

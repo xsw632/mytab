@@ -7,6 +7,9 @@ const popupT = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
 
 document.addEventListener('DOMContentLoaded', async () => {
     const getEl = (id) => document.getElementById(id);
+    if (globalThis.chrome?.runtime?.getManifest) {
+        getEl('extensionVersion').textContent = chrome.runtime.getManifest().version;
+    }
     // 获取存储数据
     let data;
     try {

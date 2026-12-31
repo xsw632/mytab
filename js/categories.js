@@ -223,15 +223,15 @@ const Categories = {
             nameInput.value = cat.name;
             iconInput.value = cat.icon;
         } else {
+            this.editing = {};
             title.textContent = t('categoryAddTitle', '➕ 添加分类');
             idInput.value = '';
             nameInput.value = '';
             iconInput.value = '';
         }
 
-        modal.classList.add('show');
         this.renderEmojiGrid('common');
-        nameInput.focus();
+        App.openModal(modal, nameInput);
     },
 
     /**
@@ -253,9 +253,10 @@ const Categories = {
      * 隐藏模态框
      */
     hideModal() {
+        this.editing = null;
         const getEl = (id) => document.getElementById(id);
         const modal = getEl('categoryModal');
-        modal.classList.remove('show');
+        App.closeModal(modal);
     },
 
     /**
@@ -275,13 +276,20 @@ const Categories = {
             return;
         }
 
-        const id = idInput.value;
-        const saved = id
-            ? await App.commitEdit('categories', this.editing, { name, icon })
-            : await App.commit(['categories'], data => {
-                data.categories.push({ id: Storage.generateId(), name, icon, isDefault: false });
-            });
-        if (saved) this.hideModal();
+        const editor = this.editing;
+        const button = getEl('saveCategory');
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+            const saved = idInput.value
+                ? await App.commitEdit('categories', editor, { name, icon })
+                : await App.commit(['categories'], data => {
+                    data.categories.push({ id: Storage.generateId(), name, icon, isDefault: false });
+                });
+            if (saved && this.editing === editor) this.hideModal();
+        } finally {
+            button.disabled = false;
+        }
     },
 
     /**

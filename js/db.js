@@ -225,18 +225,7 @@ const ImageDB = {
 
                 const iconUrls = [];
                 for (const s of shortcuts) {
-                    let iconUrl = s.icon;
-                    if (iconUrl === 'auto' || !iconUrl) {
-                        try {
-                            let urlStr = s.url;
-                            if (!urlStr.startsWith('http')) urlStr = 'https://' + urlStr;
-                            const u = new URL(urlStr);
-                            iconUrl = `https://www.google.com/s2/favicons?domain=${u.hostname}&sz=128`;
-                        } catch (e) {
-                            continue;
-                        }
-                    }
-
+                    const iconUrl = Shortcuts.getIconCacheKey(s);
                     if (!this.isCacheableUrl(iconUrl)) continue;
                     iconUrls.push({ name: s.name, url: iconUrl });
                 }
