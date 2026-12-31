@@ -22,10 +22,10 @@ MV3 浏览器新标签页扩展（Chrome/Edge），纯原生 JS，无框架、�
 
 ## 代码约定
 
-- 各模块是挂在全局的对象字面量（`App`/`Storage`/`ImageDB`/`Categories`/`Shortcuts`/`Settings`/`I18N`），通过 `newtab.html` 底部的 `<script>` 顺序加载，**新增文件要同步加 script 标签并注意依赖顺序**。
-- 所有插入 `innerHTML` 的用户可控数据必须过 `Shortcuts.escapeHtml`。
-- 界面文案一律走 `I18N.t(key)` 并在 `js/i18n.js` 的**全部语言**里补 key；`_locales/` 只放商店文案（扩展名称/描述），不放界面文案。
-- 兼容非扩展环境：用 `chrome.*` API 前判断可用性（参考 `js/storage.js` 的 `hasChromeStorage`）。
+- `js/core/` 负责数据与备份，`js/services/` 负责图标与天气，`js/components/` 和 `js/widgets/` 负责交互与渲染。应用通过 `newtab.html` 和 `popup.html` 底部的普通 `<script>` 按依赖顺序加载，以兼容 `file://`。新增共享模块要同步更新页面引用与 `eslint.config.js`。
+- 所有插入 `innerHTML` 的用户可控数据必须过 `Dom.escapeHtml`。
+- 界面文案一律走 `I18N.t(key)` 并在 `js/i18n/` 的**全部语言词典**里补 key；`_locales/` 只放商店文案（扩展名称/描述），不放界面文案。
+- 兼容非扩展环境：用 `chrome.*` API 前判断可用性（参考 `js/core/storage.js` 的 `hasChromeStorage`）。
 - 注释和 UI 文案用中文；commit message 用 conventional commits 前缀（`fix:`/`feat:`/`perf:`/`docs:`/`chore:`），描述可用中文。
 
 ## 禁区

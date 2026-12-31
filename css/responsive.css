@@ -1,0 +1,73 @@
+/* Responsive */
+/* Widget spans must fit the available content width, including the sidebar. */
+@container shortcuts (max-width: 407px) {
+  .widget-size-8 {
+    grid-column: span 2;
+  }
+}
+
+@container shortcuts (max-width: 195px) {
+  .widget-size-4,
+  .widget-size-8 {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    width: min(var(--sidebar-width), 40vw);
+  }
+
+  .content {
+    padding: 30px 20px;
+  }
+
+  .time {
+    font-size: 56px;
+  }
+
+  .greeting {
+    font-size: 18px;
+  }
+
+  .wallpaper-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .content {
+    padding-inline: 10px;
+  }
+
+  .time {
+    font-size: min(48px, 11vw);
+    letter-spacing: -1px;
+  }
+
+  .search-engine-selector,
+  .search-input,
+  .search-btn {
+    padding-inline: 6px;
+  }
+
+  .custom-wallpaper {
+    flex-wrap: wrap;
+  }
+
+  .custom-wallpaper input {
+    min-width: 0;
+  }
+
+  .widget-card {
+    padding: 8px;
+  }
+
+  .todo-actions {
+    gap: 4px;
+  }
+
+  .widget-action {
+    padding-inline: 4px;
+  }
+}

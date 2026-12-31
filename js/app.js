@@ -17,7 +17,7 @@ const App = {
 
     async init() {
         // 图片库只是可选资源，打开失败或被阻塞不应影响首页和恢复入口。
-        ImageDB.init().then(() => ImageDB.migrateExistingIcons())
+        ImageDB.init().then(() => IconService.migrateExistingIcons())
             .catch(error => console.warn('MyTab image cache unavailable', error));
         let data;
         try {
@@ -33,6 +33,7 @@ const App = {
         Settings.applyWallpaper();
         await Categories.init(data);
         await Shortcuts.init(data);
+        Categories.render(Items.counts(data));
         await Settings.init(data, { skipWallpaper: true });
 
         this.updateClock();
@@ -62,7 +63,7 @@ const App = {
     // 只提交用户实际改动的字段。确认框在释放写锁后显示，确认后重新检查最新值。
     async commitEdit(key, original, draft, { fields = item => item, apply = Object.assign } = {}) {
         const before = fields(original);
-        const changes = Object.fromEntries(Object.entries(draft).filter(([k, value]) => value !== before[k]));
+        const changes = Items.changes(before, draft);
         let expected = before;
         while (true) {
             let conflict;
@@ -72,8 +73,7 @@ const App = {
                     throw new Error('Edited item unavailable');
                 }
                 const current = fields(item);
-                const conflicts = Object.keys(changes).filter(k =>
-                    current[k] !== expected[k] && current[k] !== changes[k]);
+                const conflicts = Items.conflicts(expected, current, changes);
                 if (conflicts.length) {
                     conflict = { current, values: conflicts.map(k => current[k]) };
                     return false;
@@ -112,11 +112,13 @@ const App = {
         if (widgetsChanged) Shortcuts.widgets = data.widgets;
         Categories.currentCategory = category;
 
-        if (languageChanged || categoryChanged || categoriesChanged) Categories.render();
+        if (languageChanged || categoryChanged || categoriesChanged || shortcutsChanged || (widgetsChanged && !singleCard)) {
+            Categories.render(Items.counts(data));
+        }
         if (languageChanged || categoryChanged || shortcutsChanged || (widgetsChanged && !singleCard)) {
             Shortcuts.render();
         } else if (widgetsChanged) {
-            Shortcuts.updateWidgetCard(Shortcuts.widgets.find(w => w.id === widgetId));
+            WidgetCards.updateWidgetCard(Shortcuts.widgets.find(w => w.id === widgetId));
         }
     },
 
@@ -197,20 +199,6 @@ const App = {
      */
     pad(num) {
         return num.toString().padStart(2, '0');
-    },
-
-    openModal(modal, initialFocus) {
-        // 原生对话框使背景不可交互。保存入口 ID，网格重建后仍能找到同一按钮。
-        modal.dataset.opener = document.activeElement.id;
-        modal.classList.add('show');
-        modal.showModal();
-        initialFocus.focus();
-    },
-
-    closeModal(modal) {
-        modal.classList.remove('show');
-        modal.close();
-        if (modal.dataset.opener) document.getElementById(modal.dataset.opener)?.focus();
     },
 
     /**
@@ -309,24 +297,7 @@ const App = {
             hideMenus();
         });
 
-        // 通过关闭按钮统一清理弹窗状态，包括仍在加载的图标候选。
-        document.querySelectorAll('dialog.modal-overlay').forEach(modal => {
-            modal.addEventListener('cancel', e => {
-                e.preventDefault();
-                modal.querySelector('.btn-close').click();
-            });
-            modal.addEventListener('keydown', e => {
-                if (e.key !== 'Tab') return;
-                const focusable = [...modal.querySelectorAll('button, input, textarea, select, [tabindex]')]
-                    .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
-                const first = focusable[0];
-                const last = focusable.at(-1);
-                if (e.target === (e.shiftKey ? first : last)) {
-                    e.preventDefault();
-                    (e.shiftKey ? last : first).focus();
-                }
-            });
-        });
+        Modal.bindEvents();
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && !e.isComposing) hideMenus();

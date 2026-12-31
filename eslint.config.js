@@ -5,6 +5,11 @@
  * 并把项目模块声明为共享全局。
  */
 const globals = require('globals');
+const sharedModules = [
+    'App', 'Backup', 'CalendarWidget', 'Categories', 'Dom', 'EmojiPicker', 'GridDrag', 'I18N',
+    'IconPicker', 'IconService', 'IconView', 'ImageDB', 'ItemEditor', 'Items', 'Log', 'Modal',
+    'NoteWidget', 'Settings', 'Shortcuts', 'Storage', 'TodoWidget', 'WeatherService', 'WeatherWidget', 'WidgetCards'
+];
 
 module.exports = [
     {
@@ -15,14 +20,7 @@ module.exports = [
             globals: {
                 ...globals.browser,
                 ...globals.webextensions,
-                // 项目内跨文件引用的全局模块
-                App: 'readonly',
-                Storage: 'readonly',
-                ImageDB: 'readonly',
-                Categories: 'readonly',
-                Shortcuts: 'readonly',
-                Settings: 'readonly',
-                I18N: 'readonly'
+                ...Object.fromEntries(sharedModules.map(name => [name, 'readonly']))
             }
         },
         rules: {
@@ -30,8 +28,7 @@ module.exports = [
             'no-unused-vars': ['warn', {
                 args: 'none',
                 caughtErrors: 'none',
-                // Storage/Settings 在定义文件内无自引用，实际由其他文件全局使用
-                varsIgnorePattern: '^(Storage|Settings)$'
+                varsIgnorePattern: '^(' + sharedModules.join('|') + ')$'
             }]
         }
     }

@@ -67,16 +67,16 @@ const Settings = {
      * 初始化设置模块
      */
     async init(data, { skipWallpaper = false } = {}) {
-        console.log('Settings.init() called');
+        Log.debug('Settings.init() called');
         data = data || await Storage.getAll();
         this.settings = data.settings;
-        console.log('Loaded settings:', this.settings);
+        Log.debug('Loaded settings:', this.settings);
         this.applySettings({ skipWallpaper });
         for (const option of document.querySelectorAll('.search-engine-option')) {
             option.querySelector('img').src = this.searchEngines[option.dataset.engine].icon;
         }
         this.bindEvents();
-        console.log('Settings initialized');
+        Log.debug('Settings initialized');
     },
 
     /**
@@ -131,7 +131,7 @@ const Settings = {
         const wpUrl = customWp || (wp ? wp.url : '');
         document.body.classList.toggle('has-wallpaper', !!wpUrl);
 
-        console.log('Applying wallpaper:', wpId);
+        Log.debug('Applying wallpaper:', wpId);
 
         // 重置样式
         wallpaperEl.style.cssText = '';
@@ -155,15 +155,15 @@ const Settings = {
                     const blob = await ImageDB.getImage(wpUrl);
                     if (request !== this.wallpaperRequest) return;
                     if (blob) {
-                        console.log('Wallpaper cache hit');
+                        Log.debug('Wallpaper cache hit');
                         finalUrl = ImageDB.getObjectUrl(wpUrl, blob);
                     } else if (wpUrl.startsWith('http') && navigator.onLine && ImageDB.isCacheableUrl(wpUrl)) {
                         // 没有缓存且联网：先用原始 URL 立即显示，后台下载缓存供下次使用
-                        console.log('Wallpaper cache miss, caching in background...');
+                        Log.debug('Wallpaper cache miss, caching in background...');
                         ImageDB.saveFromUrl(wpUrl);
                     } else if (!navigator.onLine) {
                         // 离线且没有缓存，使用默认背景
-                        console.log('Offline and no cached wallpaper, using default');
+                        Log.debug('Offline and no cached wallpaper, using default');
                         document.body.classList.remove('has-wallpaper');
                         overlayEl.style.background = 'rgba(248, 250, 252, 0.95)';
                         return;
@@ -183,147 +183,10 @@ const Settings = {
         }
     },
 
-    async exportData() {
-        try {
-            const backup = await Storage.withLock(async () => {
-                const data = await Storage.getAll();
-                const localIcons = {};
-                await Promise.all([...Storage.localIconKeys(data)].map(async key => {
-                    try {
-                        const blob = await ImageDB.getImage(key);
-                        if (!blob) return;
-                        localIcons[key] = await new Promise((resolve, reject) => {
-                            const reader = new FileReader();
-                            reader.onload = () => resolve(reader.result);
-                            reader.onerror = () => reject(reader.error);
-                            reader.readAsDataURL(blob);
-                        });
-                    } catch (error) {
-                        console.warn('Local icon unavailable for backup', error);
-                    }
-                }));
-                return { version: 2, exportedAt: new Date().toISOString(), data, localIcons };
-            });
-            // 仅调整备份快照，保留原始引用以便图片库恢复后继续使用。
-            const missing = backup.data.shortcuts.filter(s =>
-                s.icon?.startsWith('local-') && !Object.hasOwn(backup.localIcons, s.icon));
-            if (missing.length) {
-                const names = missing.map(s => s.name).join('\n');
-                if (!confirm(I18N.t('exportMissingIcons') + '\n\n' + names)) return;
-                for (const shortcut of missing) shortcut.icon = 'auto';
-            }
-            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const now = new Date();
-            const pad = n => String(n).padStart(2, '0');
-            a.href = url;
-            a.download = `mytab-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-        } catch (error) {
-            console.error('Backup failed', error);
-            alert(I18N.t('exportDataFailed'));
-        }
-    },
-
-    isValidBackup(backup) {
-        if (![1, 2].includes(backup?.version) || !Storage.isValidData(backup.data)) return false;
-        const { data, localIcons } = backup;
-        if (!data.shortcuts.every(s => {
-            try {
-                return ['https:', 'http:', 'file:'].includes(new URL(s.url).protocol);
-            } catch {
-                return false;
-            }
-        })) return false;
-        if (backup.version === 1) return true;
-        if (!localIcons || typeof localIcons !== 'object' || Array.isArray(localIcons)) return false;
-        const keys = Storage.localIconKeys(data);
-        return keys.size === Object.keys(localIcons).length && [...keys].every(key =>
-            typeof localIcons[key] === 'string' && /^data:image\/[\w.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/i.test(localIcons[key])
-        );
-    },
-
-    async importData(file) {
-        let backup;
-        const images = new Map();
-        try {
-            backup = JSON.parse(await file.text());
-            if (!this.isValidBackup(backup)) throw new Error('Invalid backup');
-            if (backup.version === 2) {
-                for (const [key, url] of Object.entries(backup.localIcons)) {
-                    const image = new Image();
-                    image.src = url;
-                    await image.decode();
-                    const [header, encoded] = url.split(',');
-                    const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-                    images.set(key, new Blob([bytes], { type: header.slice(5, -7) }));
-                }
-            }
-        } catch {
-            alert(I18N.t('importInvalid'));
-            return;
-        }
-        let message = I18N.t('importConfirm');
-        // 旧版备份只有图片键。同一台设备上沿用原图，跨设备缺失时改用自动图标。
-        if (backup.version === 1) {
-            try {
-                const missing = new Set();
-                for (const key of Storage.localIconKeys(backup.data)) {
-                    if (!await ImageDB.getImage(key)) missing.add(key);
-                }
-                if (missing.size) {
-                    for (const shortcut of backup.data.shortcuts) {
-                        if (missing.has(shortcut.icon)) shortcut.icon = 'auto';
-                    }
-                    message += '\n' + I18N.t('legacyIconsMissing');
-                }
-            } catch (error) {
-                console.error('Local icon check failed', error);
-                alert(I18N.t('saveDataFailed'));
-                return;
-            }
-        }
-        if (!confirm(message)) return;
-
-        const staged = new Map();
-        try {
-            await Storage.withLock(async () => {
-                // 损坏的存储也必须能从备份恢复，此时不猜测哪些旧图可删除。
-                let previousKeys;
-                try {
-                    previousKeys = Storage.localIconKeys(await Storage.getAll());
-                } catch (error) {
-                    console.warn('Skipping cleanup of unreadable data', error);
-                }
-                // 使用新键暂存，导入失败时旧记录引用的图片不会被改动。
-                for (const [key, blob] of images) {
-                    const id = 'local-' + Storage.generateId();
-                    await ImageDB.saveImage(id, blob);
-                    staged.set(key, id);
-                }
-                const data = backup.data;
-                for (const shortcut of data.shortcuts) {
-                    if (staged.has(shortcut.icon)) shortcut.icon = staged.get(shortcut.icon);
-                }
-                await Storage.write({
-                    settings: { ...Storage.defaults.settings, ...data.settings },
-                    categories: data.categories,
-                    shortcuts: data.shortcuts,
-                    widgets: data.widgets,
-                    currentCategory: data.currentCategory
-                });
-                if (previousKeys?.size) await ImageDB.releaseUnused(previousKeys, data);
-            });
-        } catch (error) {
-            await Promise.allSettled([...staged.values()].map(id => ImageDB.deleteImage(id)));
-            console.error('Import failed', error);
-            alert(I18N.t('saveDataFailed'));
-            return;
-        }
-        location.reload();
-    },
+    // 备份入口也可由设置面板外的恢复流程调用。
+    exportData: Backup.exportData,
+    importData: Backup.importData,
+    isValidBackup: Backup.isValidBackup,
 
     /**
      * 更新搜索引擎图标
@@ -407,7 +270,7 @@ const Settings = {
         // 打开设置
         if (settingsBtn) {
             settingsBtn.addEventListener('click', () => {
-                App.openModal(settingsModal, closeBtn);
+                Modal.open(settingsModal, closeBtn);
                 this.renderWallpaperGrid();
             });
         }
@@ -415,7 +278,7 @@ const Settings = {
         // 关闭设置
         if (closeBtn) {
             closeBtn.addEventListener('click', () => {
-                App.closeModal(settingsModal);
+                Modal.close(settingsModal);
             });
         }
 
@@ -423,7 +286,7 @@ const Settings = {
         if (settingsModal) {
             settingsModal.addEventListener('click', (e) => {
                 if (e.target === settingsModal) {
-                    App.closeModal(settingsModal);
+                    Modal.close(settingsModal);
                 }
             });
         }

@@ -13,7 +13,7 @@ const Categories = {
         data = data || await Storage.getAll();
         this.categories = data.categories;
         this.currentCategory = data.currentCategory;
-        this.render();
+
         this.bindEvents();
     },
 
@@ -24,19 +24,19 @@ const Categories = {
     /**
      * 渲染分类列表
      */
-    render() {
+    render(counts) {
         const getEl = (id) => document.getElementById(id);
         const container = getEl('categoryList');
         if (!container) return;
 
         container.innerHTML = this.categories.map(cat => {
-            const shortcutCount = Shortcuts.getCountByCategory(cat.id);
-            const safeName = Shortcuts.escapeHtml(this.displayName(cat));
+            const shortcutCount = counts.get(cat.id) || 0;
+            const safeName = Dom.escapeHtml(this.displayName(cat));
             return `
         <div class="category-item ${cat.id === this.currentCategory ? 'active' : ''}"
-             data-id="${Shortcuts.escapeHtml(cat.id)}" title="${safeName}"
+             data-id="${Dom.escapeHtml(cat.id)}" title="${safeName}"
              role="button" tabindex="0">
-          <span class="icon">${Shortcuts.escapeHtml(cat.icon)}</span>
+          <span class="icon">${Dom.escapeHtml(cat.icon)}</span>
           <span class="name">${safeName}</span>
           <span class="count">${shortcutCount}</span>
         </div>
@@ -48,18 +48,6 @@ const Categories = {
         if (nameEl && currentCat) {
             nameEl.textContent = this.displayName(currentCat);
         }
-    },
-
-    /**
-     * 移动快捷方式到指定分类
-     */
-    async moveShortcutToCategory(shortcutId, categoryId) {
-        await App.commit(['shortcuts'], data => {
-            const shortcut = data.shortcuts.find(s => s.id === shortcutId);
-            if (!shortcut || shortcut.categoryId === categoryId || !data.categories.some(c => c.id === categoryId)) return false;
-            shortcut.order = Storage.nextOrder(data, categoryId);
-            shortcut.categoryId = categoryId;
-        });
     },
 
     /**
@@ -139,11 +127,11 @@ const Categories = {
                 try {
                     const dragged = JSON.parse(rawItem);
                     if (dragged?.kind === 'shortcut' && dragged?.id) {
-                        await this.moveShortcutToCategory(dragged.id, targetCategoryId);
+                        await GridDrag.moveToCategory('shortcuts', dragged.id, targetCategoryId);
                         return;
                     }
                     if (dragged?.kind === 'widget' && dragged?.id) {
-                        await Shortcuts.moveWidgetToCategory(dragged.id, targetCategoryId);
+                        await GridDrag.moveToCategory('widgets', dragged.id, targetCategoryId);
                         return;
                     }
                 } catch (err) {
@@ -153,7 +141,7 @@ const Categories = {
 
             const shortcutId = e.dataTransfer.getData('shortcutId');
             if (shortcutId && targetCategoryId) {
-                await this.moveShortcutToCategory(shortcutId, targetCategoryId);
+                await GridDrag.moveToCategory('shortcuts', shortcutId, targetCategoryId);
             }
         });
 
@@ -166,25 +154,7 @@ const Categories = {
         // 保存分类
         saveBtn?.addEventListener('click', () => this.save());
 
-        // Emoji category switching
-        const emojiCatBtns = modal?.querySelectorAll('.emoji-cat-btn');
-        emojiCatBtns?.forEach(btn => {
-            btn.addEventListener('click', () => {
-                emojiCatBtns.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                this.renderEmojiGrid(btn.getAttribute('data-cat'));
-            });
-        });
-
-        // Emoji selection via delegation
-        const emojiGrid = getEl('categoryEmojiGrid');
-        emojiGrid?.addEventListener('click', (e) => {
-            const item = e.target.closest('.emoji-item');
-            if (item) {
-                const iconInput = getEl('categoryIcon');
-                if (iconInput) iconInput.value = item.textContent;
-            }
-        });
+        EmojiPicker.bind(modal, getEl('categoryEmojiGrid'), getEl('categoryIcon'));
 
         // 点击遮罩关闭
         modal?.addEventListener('click', (e) => {
@@ -230,23 +200,8 @@ const Categories = {
             iconInput.value = '';
         }
 
-        this.renderEmojiGrid('common');
-        App.openModal(modal, nameInput);
-    },
-
-    /**
-     * 渲染表情网格
-     */
-    renderEmojiGrid(category) {
-        const getEl = (id) => document.getElementById(id);
-        const grid = getEl('categoryEmojiGrid');
-        if (!grid) return;
-
-        // Reuse emoji data from Shortcuts to avoid duplication
-        const emojis = Shortcuts.emojis[category] || [];
-        grid.innerHTML = emojis.map(emoji => `
-            <div class="emoji-item">${emoji}</div>
-        `).join('');
+        EmojiPicker.reset(modal, getEl('categoryEmojiGrid'));
+        Modal.open(modal, nameInput);
     },
 
     /**
@@ -256,7 +211,7 @@ const Categories = {
         this.editing = null;
         const getEl = (id) => document.getElementById(id);
         const modal = getEl('categoryModal');
-        App.closeModal(modal);
+        Modal.close(modal);
     },
 
     /**
@@ -316,10 +271,7 @@ const Categories = {
             const category = data.categories.find(c => c.id === id);
             if (!category || category.isDefault) return false;
             let order = Storage.nextOrder(data, 'home');
-            const moving = Shortcuts.getCurrentItems(
-                data.shortcuts.filter(s => s.categoryId === id),
-                data.widgets.filter(w => w.categoryId === id)
-            );
+            const moving = Items.inCategory(data, id);
             for (const { item } of moving) {
                 item.categoryId = 'home';
                 item.order = order++;

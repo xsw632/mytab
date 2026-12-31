@@ -48,6 +48,13 @@ function validWidget(widget) {
   }
 }
 
+/**
+ * @typedef {Collection & {
+ *   settings: object,
+ *   categories: Array<{id: string, name: string, icon: string, isDefault?: boolean}>,
+ *   currentCategory: string
+ * }} MyTabData
+ */
 const Storage = {
   // 默认数据
   defaults: {
@@ -92,6 +99,7 @@ const Storage = {
       && validList(data.widgets, w => validItem(w) && validWidget(w));
   },
 
+  /** @returns {Promise<MyTabData>} */
   async getAll() {
     const data = structuredClone(this.defaults);
     if (hasChromeStorage()) {
@@ -135,7 +143,7 @@ const Storage = {
   },
 
   localIconKeys(data) {
-    return new Set(data.shortcuts.map(s => s.icon).filter(key => key?.startsWith('local-')));
+    return new Set(data.shortcuts.map(s => s.icon).filter(key => Items.iconType(key) === 'upload'));
   },
 
   async update(keys, change) {

@@ -43,7 +43,7 @@ const ImageDB = {
             };
 
             request.onupgradeneeded = (event) => {
-                console.log('[ImageDB] Upgrading database...');
+                Log.debug('[ImageDB] Upgrading database...');
                 const db = event.target.result;
                 if (!db.objectStoreNames.contains(this.storeName)) {
                     db.createObjectStore(this.storeName);
@@ -74,7 +74,7 @@ const ImageDB = {
      */
     async saveImage(key, blob) {
         if (!this.db) await this.init();
-        console.log(`[ImageDB] Saving image: ${key}, size: ${blob.size} bytes, type: ${blob.type}`);
+        Log.debug(`[ImageDB] Saving image: ${key}, size: ${blob.size} bytes, type: ${blob.type}`);
         return new Promise((resolve, reject) => {
             const transaction = this.db.transaction([this.storeName], 'readwrite');
             const store = transaction.objectStore(this.storeName);
@@ -87,11 +87,11 @@ const ImageDB = {
 
     /**
      * Delete an image from the database
-     * @param {string} key 
+     * @param {string} key
      */
     async deleteImage(key) {
         if (!this.db) await this.init();
-        console.log(`[ImageDB] Deleting image: ${key}`);
+        Log.debug(`[ImageDB] Deleting image: ${key}`);
         return new Promise((resolve, reject) => {
             const transaction = this.db.transaction([this.storeName], 'readwrite');
             transaction.oncomplete = () => {
@@ -126,7 +126,7 @@ const ImageDB = {
             request.onsuccess = (event) => {
                 const result = event.target.result;
                 if (result) {
-                    console.log(`[ImageDB] Found image: ${key}, size: ${result.size}`);
+                    Log.debug(`[ImageDB] Found image: ${key}, size: ${result.size}`);
                     resolve(result);
                 } else {
                     console.warn(`[ImageDB] Image not found: ${key}`);
@@ -174,7 +174,7 @@ const ImageDB = {
             const exists = await this.getImage(url);
             if (exists) return;
 
-            console.log('Caching in background:', url);
+            Log.debug('Caching in background:', url);
             const response = await fetch(url);
             if (!response.ok) return;
             const blob = await response.blob();
@@ -182,103 +182,6 @@ const ImageDB = {
             await this.saveImage(url, blob);
         } catch (e) {
             console.warn('Background cache failed:', e);
-        }
-    },
-
-    /**
-     * 迁移：缓存所有现有快捷方式的图标
-     * 只在联网时运行一次
-     */
-    async migrateExistingIcons() {
-        // 非扩展环境（本地开发 localStorage 回退）没有 chrome.storage，直接跳过
-        if (typeof chrome === 'undefined' || !chrome?.storage?.local) return;
-
-        const MIGRATION_KEY = 'iconMigrationDone_v1';
-
-        // 检查是否已经迁移过
-        const migrationStatus = await chrome.storage.local.get(MIGRATION_KEY);
-        if (migrationStatus[MIGRATION_KEY]) {
-            console.log('[ImageDB] Migration already done, skipping...');
-            return;
-        }
-
-        // 检查是否联网
-        if (!navigator.onLine) {
-            console.log('[ImageDB] Offline, skipping migration...');
-            return;
-        }
-
-        const connection = navigator.connection;
-        if (connection?.saveData || connection?.effectiveType === '2g' || connection?.effectiveType === 'slow-2g') {
-            console.log('[ImageDB] Slow connection / data saver enabled, skipping migration...');
-            return;
-        }
-
-        const run = async () => {
-            if (!navigator.onLine) return;
-
-            console.log('[ImageDB] Starting icon migration...');
-
-            try {
-                const data = await chrome.storage.local.get('shortcuts');
-                const shortcuts = data.shortcuts || [];
-
-                const iconUrls = [];
-                for (const s of shortcuts) {
-                    const iconUrl = Shortcuts.getIconCacheKey(s);
-                    if (!this.isCacheableUrl(iconUrl)) continue;
-                    iconUrls.push({ name: s.name, url: iconUrl });
-                }
-
-                let successCount = 0;
-                let failCount = 0;
-                const concurrency = 3;
-                const queue = [...iconUrls];
-
-                const worker = async () => {
-                    while (queue.length && navigator.onLine) {
-                        const item = queue.shift();
-                        if (!item) return;
-
-                        try {
-                            const existing = await this.getImage(item.url);
-                            if (existing) {
-                                successCount++;
-                                continue;
-                            }
-
-                            const response = await fetch(item.url);
-                            if (response.ok) {
-                                const blob = await response.blob();
-                                await this.saveImage(item.url, blob);
-                                successCount++;
-                            } else {
-                                console.warn(`[ImageDB] Failed to fetch ${item.name}: ${response.status}`);
-                                failCount++;
-                            }
-                        } catch (e) {
-                            console.warn(`[ImageDB] Error caching ${item.name}:`, e?.message || e);
-                            failCount++;
-                        } finally {
-                            await new Promise(r => setTimeout(r, 0));
-                        }
-                    }
-                };
-
-                const workers = Array.from({ length: Math.min(concurrency, queue.length) }, () => worker());
-                await Promise.all(workers);
-
-                console.log(`[ImageDB] Migration complete! Success: ${successCount}, Failed: ${failCount}`);
-                await chrome.storage.local.set({ [MIGRATION_KEY]: true });
-            } catch (e) {
-                console.error('[ImageDB] Migration failed:', e);
-            }
-        };
-
-        if (typeof requestIdleCallback === 'function') {
-            requestIdleCallback(() => run(), { timeout: 1500 });
-        } else {
-            setTimeout(() => run(), 0);
         }
     }
 };
