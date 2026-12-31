@@ -163,4 +163,9 @@ I18N.dict.es = {
     deletedItem: '«{name}» eliminado',
     undo: 'Deshacer',
     undoFailed: 'No se puede restaurar. Revisa la categoría o el elemento.',
+    manageTodos: 'Gestionar',
+    hideCompleted: 'Ocultar tareas completadas en la tarjeta',
+    archiveDone: 'Archivar tareas completadas',
+    todoArchive: 'Archivadas',
+    restoreTodo: 'Restaurar',
 };

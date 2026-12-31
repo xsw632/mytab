@@ -120,6 +120,7 @@ const App = {
         if (categoriesChanged) Categories.categories = data.categories;
         if (shortcutsChanged) Shortcuts.shortcuts = data.shortcuts;
         if (widgetsChanged) Shortcuts.widgets = data.widgets;
+        if (widgetsChanged || languageChanged) TodoManager.refresh();
         Categories.currentCategory = category;
         if (languageChanged || categoriesChanged || shortcutsChanged) LocalSearch.refresh();
 

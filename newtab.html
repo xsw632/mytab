@@ -540,6 +540,36 @@
     </div>
 
     <!-- JavaScript -->
+    <dialog class="modal-overlay" id="todoManager" aria-labelledby="todoHeading">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="todoHeading"></h2>
+          <button class="btn-close" data-i18n-title="close">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <label class="checkbox-row"
+            ><input type="checkbox" id="hideCompleted" /><span data-i18n="hideCompleted"></span
+          ></label>
+          <div id="activeTodos"></div>
+          <button class="btn-secondary" id="archiveDone" data-i18n="archiveDone"></button>
+          <details id="todoArchive">
+            <summary><span data-i18n="todoArchive"></span> <span id="archiveCount"></span></summary>
+            <div id="archivedTodos"></div>
+          </details>
+        </div>
+      </div>
+    </dialog>
     <div id="undoStack" aria-live="polite"></div>
     <script src="js/core/log.js"></script>
     <script src="js/i18n/index.js"></script>
@@ -556,6 +586,7 @@
     <script src="js/core/db.js"></script>
     <script src="js/core/backup.js"></script>
     <script src="js/components/dom.js"></script>
+    <script src="js/widgets/todo-manager.js"></script>
     <script src="js/components/undo.js"></script>
     <script src="js/components/local-search.js"></script>
     <script src="js/components/modal.js"></script>

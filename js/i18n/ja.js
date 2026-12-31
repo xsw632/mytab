@@ -163,4 +163,9 @@ I18N.dict.ja = {
     deletedItem: '「{name}」を削除しました',
     undo: '元に戻す',
     undoFailed: '復元できません。カテゴリや項目を確認してください。',
+    manageTodos: '管理',
+    hideCompleted: 'カードで完了した項目を非表示にする',
+    archiveDone: '完了した項目をアーカイブ',
+    todoArchive: 'アーカイブ済み',
+    restoreTodo: '復元',
 };

@@ -163,4 +163,9 @@ I18N.dict.it = {
     deletedItem: '«{name}» eliminato',
     undo: 'Annulla',
     undoFailed: 'Ripristino non riuscito. Controlla categoria o elemento.',
+    manageTodos: 'Gestisci',
+    hideCompleted: 'Nascondi le attività completate sulla scheda',
+    archiveDone: 'Archivia completate',
+    todoArchive: 'Archiviate',
+    restoreTodo: 'Ripristina',
 };

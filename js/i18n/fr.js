@@ -163,4 +163,9 @@ I18N.dict.fr = {
     deletedItem: '« {name} » supprimé',
     undo: 'Annuler',
     undoFailed: 'Restauration impossible. Vérifiez la catégorie ou l’élément.',
+    manageTodos: 'Gérer',
+    hideCompleted: 'Masquer les tâches terminées sur la carte',
+    archiveDone: 'Archiver les tâches terminées',
+    todoArchive: 'Archivées',
+    restoreTodo: 'Restaurer',
 };

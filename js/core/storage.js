@@ -40,11 +40,14 @@ function validWidget(widget) {
         case 'calendar':
             return true;
         case 'todo':
+            if (data.hideCompleted != null && typeof data.hideCompleted !== 'boolean') return false;
             return validList(
                 data.items,
                 item =>
                     isText(item.text) &&
                     typeof item.done === 'boolean' &&
+                    (item.archived == null ||
+                        (typeof item.archived === 'boolean' && (!item.archived || item.done))) &&
                     (item.scope == null || ['today', 'week'].includes(item.scope))
             );
         case 'weather':

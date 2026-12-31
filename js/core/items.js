@@ -1,10 +1,10 @@
 /**
  * @typedef {{id: string, categoryId: string, order?: number}} Item
  * @typedef {Item & {name: string, url: string, icon?: string}} Shortcut
- * @typedef {{id: string, text: string, done: boolean, scope?: 'today'|'week'}} Todo
+ * @typedef {{id: string, text: string, done: boolean, archived?: boolean, scope?: 'today'|'week'}} Todo
  * @typedef {Item & {title?: string, size?: number|string} & (
  *   {type: 'note', data: {content: string, pinned?: boolean}} |
- *   {type: 'todo', data: {items: Todo[]}} |
+ *   {type: 'todo', data: {items: Todo[], hideCompleted?: boolean}} |
  *   {type: 'weather', data: {city: string, last?: {temp: number, code?: number}|null, lastFetched?: number|null}} |
  *   {type: 'calendar', data: object}
  * )} Widget

@@ -158,4 +158,9 @@ I18N.dict.zh_CN = {
     deletedItem: '已删除“{name}”',
     undo: '撤销',
     undoFailed: '无法恢复，请检查原分类或条目',
+    manageTodos: '管理',
+    hideCompleted: '在卡片上折叠已完成的待办',
+    archiveDone: '归档已完成项',
+    todoArchive: '已归档',
+    restoreTodo: '恢复',
 };

@@ -1,19 +1,20 @@
 /** 待办列表及卡片内的添加、勾选交互。 */
 const TodoWidget = {
     render(widget, title) {
-        const items = Array.isArray(widget?.data?.items) ? widget.data.items : [];
+        const items = widget.data.items.filter(item => !item.archived);
         const today = items.filter(i => i.scope !== 'week');
         const week = items.filter(i => i.scope === 'week');
         const countLine = `${I18N.t('todoToday')} ${today.filter(i => i.done).length}/${today.length} · ${I18N.t('todoWeek')} ${week.filter(i => i.done).length}/${week.length}`;
 
         const renderTodoItem = item => {
+            if (item.done && widget.data.hideCompleted) return '';
             const checked = item.done ? 'checked' : '';
             return `<label class="todo-item"><input type="checkbox" class="widget-todo-toggle" data-widget="${Dom.escapeHtml(widget.id)}" data-item="${Dom.escapeHtml(item.id)}" ${checked}><span>${Dom.escapeHtml(item.text || '')}</span></label>`;
         };
 
         return {
             title,
-            badgeHtml: '✅',
+            badgeHtml: `<button class="widget-action manage-todos" id="tasks-${Dom.escapeHtml(widget.id)}">${Dom.escapeHtml(I18N.t('manageTodos'))}</button>`,
             bodyHtml: `
                 <div class="todo-count">${Dom.escapeHtml(countLine)}</div>
                 <div class="todo-list">
@@ -102,6 +103,7 @@ const TodoWidget = {
     },
 
     bind(container) {
+        TodoManager.bind(container);
         container?.addEventListener('change', e => {
             const checkbox = e.target.closest('.widget-todo-toggle');
             if (!checkbox) return;
@@ -114,7 +116,7 @@ const TodoWidget = {
                 data => {
                     const widget = data.widgets.find(w => w.id === widgetId && w.type === 'todo');
                     const item = widget?.data.items.find(i => i.id === itemId);
-                    if (!item) throw new Error('Todo unavailable');
+                    if (!item || item.archived) throw new Error('Todo unavailable');
                     item.done = checked;
                 },
                 { widgetId }

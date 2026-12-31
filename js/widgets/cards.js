@@ -23,7 +23,7 @@ const WidgetCards = {
              draggable="true">
           <div class="widget-header">
             <div class="widget-title">${Dom.escapeHtml(display.title)}</div>
-            <div class="widget-badge" aria-hidden="true">${display.badgeHtml}</div>
+            <div class="widget-badge">${display.badgeHtml}</div>
           </div>
           <div class="widget-body">
             ${display.bodyHtml}

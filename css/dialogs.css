@@ -495,3 +495,78 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
+
+#todoHeading {
+  overflow-wrap: anywhere;
+}
+#todoManager .checkbox-row {
+  margin: 0 0 14px;
+}
+#activeTodos,
+#archivedTodos {
+  padding: 6px 0;
+  color: var(--text-secondary);
+}
+.task-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+  min-height: 48px;
+  flex-wrap: wrap;
+  padding-block: 3px;
+}
+.task-row span,
+.task-row input {
+  flex: 1 1 96px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+.task-row span.completed {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+.task-row input {
+  padding: 9px;
+  background: var(--surface);
+  border: 1px solid var(--primary-color);
+  border-radius: 8px;
+}
+.task-row button {
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 9px 5px;
+  color: var(--primary-hover);
+  border-radius: 8px;
+}
+.task-row button:hover {
+  background: var(--surface-hover);
+}
+.task-row button.task-delete {
+  color: var(--danger, #b91c1c);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+#archiveDone {
+  margin: 12px 0;
+}
+#todoArchive summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+#undoStack:empty {
+  display: none;
+}
+#todoManager #undoStack {
+  bottom: 8px;
+}
+.manage-todos {
+  white-space: nowrap;
+  font-size: 12px;
+}

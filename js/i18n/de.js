@@ -163,4 +163,9 @@ I18N.dict.de = {
     deletedItem: '„{name}“ gelöscht',
     undo: 'Rückgängig',
     undoFailed: 'Wiederherstellung fehlgeschlagen. Kategorie oder Eintrag prüfen.',
+    manageTodos: 'Verwalten',
+    hideCompleted: 'Erledigte Aufgaben auf der Karte ausblenden',
+    archiveDone: 'Erledigte archivieren',
+    todoArchive: 'Archiviert',
+    restoreTodo: 'Wiederherstellen',
 };

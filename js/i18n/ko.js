@@ -159,4 +159,9 @@ I18N.dict.ko = {
     deletedItem: '‘{name}’ 삭제됨',
     undo: '실행 취소',
     undoFailed: '복원할 수 없습니다. 카테고리나 항목을 확인하세요.',
+    manageTodos: '관리',
+    hideCompleted: '카드에서 완료한 할 일 숨기기',
+    archiveDone: '완료 항목 보관',
+    todoArchive: '보관함',
+    restoreTodo: '복원',
 };

@@ -1187,3 +1187,63 @@ test('撤销删除恢复原卡片和图片，撤销分类时保留其他页面�
     assert.equal(data.widgets[0].categoryId, 'work');
     assert.equal(data.categories[1].name, 'Work');
 });
+
+test('管理待办可编辑、折叠、归档、恢复和撤销删除，跨页冲突保留草稿', async t => {
+    const { ctx, page } = await profile(t);
+    await page.evaluate(() =>
+        App.commit(['widgets'], data =>
+            data.widgets.push({
+                id: 'list',
+                categoryId: 'home',
+                type: 'todo',
+                data: {
+                    items: [
+                        { id: 'i', text: 'Today', done: false },
+                        { id: 'j', text: 'Weekly', done: true, scope: 'week' },
+                    ],
+                },
+            })
+        )
+    );
+    const other = await openTab(ctx, page.url());
+    await page.bringToFront();
+    await page.click('.manage-todos');
+    await page.locator('#activeTodos button').first().click();
+    const draft = page.locator('.task-row input');
+    await draft.fill('Draft');
+    await other.evaluate(() =>
+        App.commit(['widgets'], data => {
+            data.widgets[0].data.items[0].text = 'Other';
+        })
+    );
+    page.once('dialog', d => d.dismiss());
+    await draft.press('Enter');
+    await page.waitForSelector('.task-row input + button:enabled');
+    assert.equal(await draft.inputValue(), 'Draft');
+    page.once('dialog', d => d.accept());
+    await draft.press('Enter');
+    await page.waitForSelector('.task-row:has-text("Draft")');
+    await page.check('#hideCompleted');
+    await page.waitForFunction(() => document.querySelectorAll('.todo-item').length === 1);
+    await page.click('#archiveDone');
+    await page.waitForSelector('#archiveCount:text("(1)")');
+    await page.click('#todoManager .btn-close');
+    await page.reload();
+    await ready(page);
+    assert.equal(await page.innerText('.todo-item span'), 'Draft');
+    await page.click('.manage-todos');
+    assert.ok(await page.isChecked('#hideCompleted'));
+    await page.click('#todoArchive summary');
+    await page.locator('#archivedTodos button').first().click();
+    await page.waitForSelector('#activeTodos .task-row:has-text("Weekly")');
+    await page.locator('#activeTodos .task-delete').last().click();
+    await page.click('#undoStack button');
+    await page.waitForSelector('#activeTodos .task-row:has-text("Weekly")');
+    const items = (await read(page)).widgets[0].data.items;
+    assert.deepEqual(
+        items.map(i => i.text),
+        ['Draft', 'Weekly']
+    );
+    assert.equal(items[1].done, false);
+    assert.equal(items[1].scope, 'week');
+});

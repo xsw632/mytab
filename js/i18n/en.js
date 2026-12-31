@@ -160,4 +160,9 @@ I18N.dict.en = {
     deletedItem: 'Deleted “{name}”',
     undo: 'Undo',
     undoFailed: 'Cannot restore. Check the category or item.',
+    manageTodos: 'Manage',
+    hideCompleted: 'Hide completed tasks on the card',
+    archiveDone: 'Archive completed',
+    todoArchive: 'Archived',
+    restoreTodo: 'Restore',
 };
