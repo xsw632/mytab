@@ -300,6 +300,15 @@
             </div>
           </div>
 
+          <div class="settings-group">
+            <h3 data-i18n="importBookmarks"></h3>
+            <p class="data-hint" data-i18n="bookmarkHint"></p>
+            <div class="setting-row backup-row">
+              <button class="btn-secondary" id="bookmarkFileBtn" data-i18n="bookmarkFile"></button>
+              <input type="file" id="bookmarkFile" accept=".html,.htm,text/html" hidden />
+              <button class="btn-secondary" id="bookmarkBrowser" data-i18n="bookmarkBrowser"></button>
+            </div>
+          </div>
           <!-- 备份与恢复 -->
           <div class="settings-group">
             <h3 data-i18n="backupRestore">备份与恢复</h3>
@@ -644,6 +653,7 @@
     <script src="js/core/db.js"></script>
     <script src="js/core/backup.js"></script>
     <script src="js/components/dom.js"></script>
+    <script src="js/components/bookmarks.js"></script>
     <script src="js/components/backup-reminder.js"></script>
     <script src="js/components/data-preview.js"></script>
     <script src="js/components/theme.js"></script>

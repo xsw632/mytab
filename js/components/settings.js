@@ -339,6 +339,7 @@ const Settings = {
 
         // 备份与恢复
         BackupReminder.bind();
+        BookmarkImport.bind();
         const exportBtn = document.getElementById('exportDataBtn');
         exportBtn?.addEventListener('click', () => this.exportData());
 

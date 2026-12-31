@@ -1393,3 +1393,85 @@ test('本机提醒默认关闭，延期和导出更新时间，提醒配置不�
     await page.evaluate(() => BackupReminder.save({ last: Date.now() - 8 * 86400000 }));
     assert.equal(await page.isVisible('#backupNotice'), true);
 });
+
+test('HTML 书签保留嵌套分组，预览可取消，过滤重复和异常地址且不请求外部图片', async t => {
+    const { page, ctx } = await profile(t);
+    const requests = [];
+    ctx.on('request', req => {
+        if (req.url().includes('books.test')) requests.push(req.url());
+    });
+    const file = {
+        name: 'bookmarks.html',
+        mimeType: 'text/html',
+        buffer: Buffer.from(`<!DOCTYPE NETSCAPE-Bookmark-file-1>
+ <DL><p><DT><H3>Work</H3><DL><p>
+ <DT><H3>Design</H3><DL><p>
+ <DT><A HREF="https://books.test">A &amp; B<img src="https://books.test/track"></A>
+ <DT><A HREF="https://BOOKS.test/">Again</A>
+ <DT><A HREF="https://github.com">Existing</A>
+ <DT><A HREF="javascript:void(0)">Invalid</A>
+ <DT><A HREF="chrome://settings">Internal</A>
+ </DL><p></DL><p>
+ <DT><A HREF="file:///D:/file.html">Local</A></DL><p>`),
+    };
+    const before = await read(page);
+    const preview = async () => {
+        await page.setInputFiles('#bookmarkFile', file);
+        await page.waitForSelector('#dataPreview[open]');
+        return page.locator('#previewCounts dd').allTextContents();
+    };
+    assert.deepEqual(await preview(), ['2', '1', '2', '2']);
+    assert.match(await page.innerText('#previewDetail'), /Work \/ Design/);
+    await page.click('[data-action=cancel]');
+    assert.deepEqual(await read(page), before);
+    await preview();
+    await page.click('[data-action=importBookmarks]');
+    await page.waitForSelector('.category-item[title="Work / Design"]');
+    await page.reload();
+    await ready(page);
+    await page.click('.category-item[title="Work / Design"]');
+    await page.waitForSelector('a.shortcut-card[title="A & B"]');
+    const data = await read(page);
+    assert.equal(data.shortcuts.length, 8);
+    assert.equal(data.shortcuts.find(s => s.name === 'Local').categoryId, 'home');
+    assert.deepEqual(await preview(), ['0', '0', '4', '2']);
+    assert.equal(await page.locator('[data-action=importBookmarks]').count(), 0);
+    assert.deepEqual(requests, []);
+});
+
+test('浏览器书签按需授权，拒绝不读取，读取后释放临时授权，保留原有授权', async t => {
+    const { page } = await profile(t);
+    const result = await page.evaluate(async () => {
+        const calls = [];
+        const tree = [
+            {
+                title: '',
+                children: [{ title: 'Links', children: [{ url: 'https://links.test/', title: 'Link' }] }],
+            },
+        ];
+        const api = {
+            permissions: {
+                contains: async () => false,
+                request: async () => false,
+                remove: async () => calls.push('remove'),
+            },
+            bookmarks: {
+                getTree: async () => {
+                    calls.push('read');
+                    return tree;
+                },
+            },
+        };
+        const denied = await BookmarkImport.readBrowser(api);
+        api.permissions.request = async () => true;
+        const entries = await BookmarkImport.readBrowser(api);
+        api.permissions.contains = async () => true;
+        await BookmarkImport.readBrowser(api);
+        return { denied, entries, calls };
+    });
+    assert.equal(result.denied, null);
+    assert.deepEqual(result.calls, ['read', 'remove', 'read']);
+    assert.deepEqual(result.entries[0].path, ['Links']);
+    assert.deepEqual(require('../manifest.json').optional_permissions, ['bookmarks']);
+    assert.ok(!require('../manifest.json').permissions.includes('bookmarks'));
+});

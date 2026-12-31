@@ -196,4 +196,16 @@ I18N.dict.es = {
     backupLocalHint: 'Avisos en pestañas nuevas, sin transferencias automáticas.',
     backupDue: 'Haz una copia de MyTab',
     remindLater: 'Mañana',
+    importBookmarks: 'Importar marcadores',
+    bookmarkFile: 'Elegir archivo HTML',
+    bookmarkBrowser: 'Leer marcadores del navegador',
+    bookmarkHint:
+        'Las carpetas se convierten en categorías. Se omiten URL existentes y se usan iniciales como iconos.',
+    newBookmarks: 'Accesos nuevos',
+    newFolders: 'Categorías nuevas',
+    duplicateUrls: 'URL duplicadas',
+    invalidUrls: 'No compatibles',
+    noBookmarks: 'No hay marcadores nuevos.',
+    bookmarkDenied: 'Acceso denegado. Puedes importar un archivo HTML.',
+    bookmarkReadFailed: 'No se pudieron leer los marcadores. Revisa el archivo o los permisos.',
 };

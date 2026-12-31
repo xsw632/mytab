@@ -196,4 +196,16 @@ I18N.dict.it = {
     backupLocalHint: 'Avvisi nelle nuove schede, senza trasferimenti automatici.',
     backupDue: 'È ora di salvare MyTab',
     remindLater: 'Domani',
+    importBookmarks: 'Importa preferiti',
+    bookmarkFile: 'Scegli file HTML',
+    bookmarkBrowser: 'Leggi preferiti del browser',
+    bookmarkHint:
+        'Le cartelle diventano categorie. Gli URL esistenti vengono ignorati. Le iniziali diventano icone.',
+    newBookmarks: 'Nuovi collegamenti',
+    newFolders: 'Nuove categorie',
+    duplicateUrls: 'URL duplicati',
+    invalidUrls: 'Non supportati',
+    noBookmarks: 'Nessun nuovo preferito.',
+    bookmarkDenied: 'Accesso negato. Puoi importare un file HTML.',
+    bookmarkReadFailed: 'Lettura non riuscita. Verifica il file o i permessi.',
 };

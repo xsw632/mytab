@@ -196,4 +196,16 @@ I18N.dict.de = {
     backupLocalHint: 'Hinweise in neuen Tabs, keine automatischen Übertragungen.',
     backupDue: 'Zeit für ein MyTab-Backup',
     remindLater: 'Morgen',
+    importBookmarks: 'Lesezeichen importieren',
+    bookmarkFile: 'HTML-Datei wählen',
+    bookmarkBrowser: 'Browser-Lesezeichen lesen',
+    bookmarkHint:
+        'Ordner werden zu Kategorien. Vorhandene URLs werden übersprungen. Initialen dienen als Symbole.',
+    newBookmarks: 'Neue Verknüpfungen',
+    newFolders: 'Neue Kategorien',
+    duplicateUrls: 'Doppelte URLs',
+    invalidUrls: 'Nicht unterstützt',
+    noBookmarks: 'Keine neuen Lesezeichen.',
+    bookmarkDenied: 'Zugriff abgelehnt. HTML-Import ist weiterhin möglich.',
+    bookmarkReadFailed: 'Lesefehler. Datei oder Berechtigungen prüfen.',
 };
