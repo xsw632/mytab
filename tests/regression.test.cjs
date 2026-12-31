@@ -536,3 +536,123 @@ test('已有便签和待办锁定类型，新组件的默认标题随类型及�
     assert.equal(await page.isDisabled('#widgetType'), true);
     assert.equal(await page.inputValue('#widgetTitle'), 'Todo');
 });
+
+test('图片库打开失败后首页可用，恢复后可重试读取本地图标', async t => {
+    const { page } = await profile(t);
+    await page.evaluate(async () => {
+        const icon = await (await fetch('images/icon48.png')).blob();
+        await ImageDB.saveImage('local-keep', icon);
+        await App.commit(['shortcuts'], data => { data.shortcuts[0].icon = 'local-keep'; });
+    });
+    await page.addInitScript(() => {
+        const open = indexedDB.open.bind(indexedDB);
+        indexedDB.open = () => { throw new DOMException('Unavailable', 'InvalidStateError'); };
+        window.restoreDatabase = () => { indexedDB.open = open; };
+    });
+    await page.reload();
+    await ready(page);
+    await page.waitForSelector('#icon-1 .emoji');
+    assert.equal(await page.textContent('#icon-1 .emoji'), 'G');
+    assert.notEqual(await page.textContent('#date'), '');
+    await page.click('#settingsBtn');
+    await page.waitForSelector('#settingsModal.show #importDataBtn');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { window.restoreDatabase(); return Shortcuts.render(); });
+    await page.waitForSelector('#icon-1 img[data-cached=true]');
+    assert.equal(await page.evaluate(() => Shortcuts.shortcuts[0].icon), 'local-keep');
+});
+
+test('图片库一直在打开时仍能搜索和切换分类，迟到的图片不能污染新视图', async t => {
+    const { page } = await profile(t);
+    await page.evaluate(() => App.commit(['shortcuts', 'categories'], data => {
+        data.categories.push({ id: 'work', name: 'Work', icon: 'W' });
+        data.shortcuts[0].icon = 'local-slow';
+        data.shortcuts[1].categoryId = 'work';
+    }));
+    await page.addInitScript(() => {
+        const open = indexedDB.open.bind(indexedDB);
+        indexedDB.open = (...args) => {
+            const delayed = {};
+            window.resumeDatabase = () => {
+                const actual = open(...args);
+                actual.onsuccess = delayed.onsuccess;
+                actual.onerror = delayed.onerror;
+            };
+            return delayed;
+        };
+    });
+    await page.reload();
+    await page.waitForSelector('body:not(.preload) #addShortcutBtn', { timeout: 1500 });
+    await page.evaluate(() => { App.doSearch = () => { window.searched = true; }; });
+    await page.press('#searchInput', 'Enter');
+    assert.equal(await page.evaluate(() => window.searched), true);
+    await page.click('.category-item[title=Work]');
+    await page.waitForSelector('.category-item.active[title=Work]');
+    await page.evaluate(() => { window.resumeDatabase(); return ImageDB.init(); });
+    assert.equal(await page.locator('a.shortcut-card').count(), 1);
+    assert.equal(await page.getAttribute('a.shortcut-card', 'title'), 'GitHub');
+});
+
+test('缺少本地图标时可取消或导出可恢复的备份，原数据和可用图片保持不变', async t => {
+    const { page } = await profile(t);
+    await page.evaluate(async () => {
+        await ImageDB.saveImage('local-good', await (await fetch('images/icon48.png')).blob());
+        await App.commit(['shortcuts'], data => {
+            data.shortcuts[0].icon = 'local-missing';
+            data.shortcuts[1].icon = 'local-good';
+        });
+    });
+    const before = await read(page);
+    const prompts = [];
+    page.on('dialog', async d => {
+        prompts.push([d.type(), d.message()]);
+        if (prompts.length === 1) await d.dismiss();
+        else await d.accept();
+    });
+    await page.evaluate(() => Settings.exportData());
+    assert.equal(prompts[0][0], 'confirm');
+    assert.match(prompts[0][1], /Google/);
+    assert.doesNotMatch(prompts[0][1], /GitHub/);
+    const download = page.waitForEvent('download');
+    await page.evaluate(() => Settings.exportData());
+    const backup = JSON.parse(fs.readFileSync(await (await download).path()));
+    assert.equal(backup.data.shortcuts[0].icon, 'auto');
+    assert.deepEqual(Object.keys(backup.localIcons), ['local-good']);
+    assert.equal(await page.evaluate(b => Settings.isValidBackup(b), backup), true);
+    assert.deepEqual(await read(page), before);
+});
+
+test('删除、编辑和导入只回收最后一个引用已消失的图标，保留暂存图片', async t => {
+    const { page } = await profile(t);
+    const keys = () => page.evaluate(async () => {
+        await ImageDB.init();
+        return new Promise(resolve => {
+            const query = ImageDB.db.transaction('images').objectStore('images').getAllKeys();
+            query.onsuccess = () => resolve(query.result);
+        });
+    });
+    await page.evaluate(async () => {
+        const png = await (await fetch('images/icon48.png')).blob();
+        for (const key of ['local-shared', 'local-old', 'local-staged', 'local-delete']) {
+            await ImageDB.saveImage(key, png);
+        }
+        await App.commit(['shortcuts'], data => {
+            data.shortcuts[0].icon = data.shortcuts[1].icon = 'local-shared';
+            data.shortcuts[2].icon = 'local-old';
+            data.shortcuts[3].icon = 'local-delete';
+        });
+    });
+    page.on('dialog', d => d.accept());
+    await page.evaluate(() => Shortcuts.delete('1'));
+    assert.ok((await keys()).includes('local-shared'));
+    await page.evaluate(() => Shortcuts.delete('4'));
+    assert.ok(!(await keys()).includes('local-delete'));
+    await page.evaluate(() => Shortcuts.edit('2'));
+    await page.click('.icon-option[data-type=auto]');
+    await saveItem(page);
+    assert.ok(!(await keys()).includes('local-shared'));
+    const data = await read(page);
+    data.shortcuts = [];
+    await importAndReload(page, Buffer.from(JSON.stringify({ version: 1, data })));
+    assert.deepEqual((await keys()).filter(key => key.startsWith('local-')), ['local-staged']);
+});

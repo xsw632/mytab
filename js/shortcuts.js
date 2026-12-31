@@ -6,8 +6,6 @@ const Shortcuts = {
     shortcuts: [],
     widgets: [],
     isSaving: false,
-    isRendering: false,
-    renderPending: false,
     iconLoadGeneration: 0,
     iconCandidateRequestId: 0,
     draggingItem: null,
@@ -29,8 +27,8 @@ const Shortcuts = {
         data = data || await Storage.getAll();
         this.shortcuts = data.shortcuts;
         this.widgets = data.widgets || [];
-        await this.render();
         this.bindEvents();
+        this.render();
     },
 
     /**
@@ -143,65 +141,19 @@ const Shortcuts = {
         return shortcuts + widgets;
     },
 
-    /**
-     * 渲染快捷方式网格（带重入保护：渲染中再次调用则合并为一次补渲染）
-     */
-    async render() {
-        if (this.isRendering) {
-            this.renderPending = true;
-            return;
-        }
-        this.isRendering = true;
-        try {
-            await this.renderNow();
-        } finally {
-            this.isRendering = false;
-            if (this.renderPending) {
-                this.renderPending = false;
-                this.render();
-            }
-        }
-    },
-
-    async renderNow() {
+    // 先同步渲染可用的卡片，再补缓存和网络图标。任何一次图片读取都不能阻塞下一次切换。
+    render() {
         const container = document.getElementById('shortcutsGrid');
         if (!container) return;
 
-        const shortcuts = this.getCurrentShortcuts();
+        const generation = ++this.iconLoadGeneration;
         const widgets = this.getCurrentWidgets();
-        const items = this.getCurrentItems(shortcuts, widgets);
+        const items = this.getCurrentItems(this.getCurrentShortcuts(), widgets);
 
-        // 1. Pre-resolve cached icons - 使用 findCachedIcon 尝试多种 key 格式
-        const cachedIcons = Object.create(null);
-
-        if (window.ImageDB) {
-            // 确保 ImageDB 初始化完成
-            await ImageDB.init();
-            console.log('[Shortcuts] Checking cached icons...');
-            await Promise.all(shortcuts.map(async (s) => {
-                const cacheKey = this.getIconCacheKey(s);
-                if (!cacheKey) return;
-
-                // Skip emojis
-                if (!cacheKey.startsWith('http') && !cacheKey.startsWith('local-')) return;
-
-                try {
-                    // 使用 findCachedIcon 尝试多种 key
-                    const result = await this.findCachedIcon(s);
-                    if (result) {
-                        cachedIcons[s.id] = ImageDB.getObjectUrl(result.key, result.blob);
-                    }
-                } catch (e) {
-                    console.warn('[Shortcuts] Cache check failed for', s.name, e);
-                }
-            }));
-        }
-
-        // 2. Generate HTML with pre-resolved icons
         const itemsHtml = items.map(({ kind, item }) => {
             if (kind === 'shortcut') {
                 const shortcut = item;
-                const iconHtml = this.getIconHtml(shortcut, cachedIcons[shortcut.id]);
+                const iconHtml = this.getIconHtml(shortcut);
                 return `
         <a class="shortcut-card" href="${this.escapeHtml(shortcut.url)}" 
            data-kind="shortcut"
@@ -233,23 +185,6 @@ const Shortcuts = {
 
         container.innerHTML = itemsHtml + addBtnHtml;
 
-        // 3. 异步加载未缓存的图标（只在联网时；不 await，渲染锁只保护 DOM 重建，
-        //    否则网络请求挂起期间切分类无法渲染）
-        if (window.ImageDB && navigator.onLine) {
-            this.loadPendingIcons(items.filter(entry => entry.kind === 'shortcut').map(entry => entry.item));
-        } else if (!navigator.onLine) {
-            // 离线时，对未缓存的图标显示文字回退
-            for (const shortcut of shortcuts) {
-                const iconContainer = document.getElementById(`icon-${shortcut.id}`);
-                const img = iconContainer?.querySelector('img');
-                if (img && img.dataset.needFetch === 'true') {
-                    console.log(`[Shortcuts] Offline, showing fallback for: ${shortcut.name}`);
-                    this.showTextFallback(img);
-                }
-            }
-        }
-
-        // 4. Widgets post-render (weather refresh)
         if (navigator.onLine) {
             widgets
                 .filter(w => w.type === 'weather')
@@ -257,6 +192,32 @@ const Shortcuts = {
         }
 
         Categories.render();
+        const shortcuts = items.filter(entry => entry.kind === 'shortcut').map(entry => entry.item);
+        return this.resolveIcons(shortcuts, generation)
+            .catch(error => console.warn('Icon loading failed', error));
+    },
+
+    async resolveIcons(shortcuts, generation) {
+        await Promise.all(shortcuts.map(async shortcut => {
+            const img = document.getElementById(`icon-${shortcut.id}`)?.querySelector('img[data-need-fetch]');
+            if (!img) return;
+            try {
+                const cached = await this.findCachedIcon(shortcut);
+                if (!img.isConnected || generation !== this.iconLoadGeneration) return;
+                if (cached) {
+                    img.dataset.cached = 'true';
+                    delete img.dataset.needFetch;
+                    img.src = ImageDB.getObjectUrl(cached.key, cached.blob);
+                    return;
+                }
+            } catch (error) {
+                console.warn('Icon cache unavailable', error);
+            }
+            if (!navigator.onLine || img.dataset.src.startsWith('local-')) this.showTextFallback(img);
+        }));
+        if (navigator.onLine && generation === this.iconLoadGeneration) {
+            this.loadPendingIcons(shortcuts, generation);
+        }
     },
 
     async reorderInCurrentCategory(dragKind, dragId, targetKind, targetId, isAfter = false) {
@@ -286,8 +247,7 @@ const Shortcuts = {
      * 每次渲染递增代际计数：新一轮渲染开始后，旧队列剩余任务作废，
      * 避免往已脱离 DOM 的 img 上写以及重复请求。
      */
-    loadPendingIcons(shortcuts) {
-        const generation = ++this.iconLoadGeneration;
+    loadPendingIcons(shortcuts, generation) {
         const queue = [];
         for (const shortcut of shortcuts) {
             const img = document.getElementById(`icon-${shortcut.id}`)?.querySelector('img');
@@ -346,21 +306,10 @@ const Shortcuts = {
         return urls;
     },
 
-    /**
-     * 网络加载单个图标并写入缓存：按降级链依次 fetch，成功的 blob 同时用于显示和落库
-     * （统一存到主缓存 key 下，下次渲染直接命中），保证"显示成功"必然伴随"已缓存"。
-     * 全部失败才把原 URL 交给 <img> 的 error 降级链兜底（如 fetch 受 CORS 限制的非扩展环境）。
-     */
+    // 缓存写入失败时仍显示已下载的图标，不重复请求其他来源。
     async fetchAndApplyIcon(shortcut, img) {
         const url = img.getAttribute('data-src');
         if (!url) return;
-
-        if (url.startsWith('local-')) {
-            // 本地图标应该已经从缓存加载，如果到这里说明缓存丢失
-            console.warn(`[Shortcuts] Local icon missing from cache: ${url}`);
-            this.showTextFallback(img);
-            return;
-        }
 
         if (!ImageDB.isCacheableUrl(url)) {
             img.src = url;
@@ -376,16 +325,20 @@ const Shortcuts = {
             // 防御被劫持网络（如认证门户）返回 200 + HTML 页面污染缓存
             if (!blob.size || blob.type.startsWith('text/')) return false;
 
-            await ImageDB.saveImage(url, blob);
+            if (!img.isConnected) return true;
             img.src = ImageDB.getObjectUrl(url, blob);
-            img.dataset.cached = 'true';
             delete img.dataset.needFetch;
-
-            console.log(`[Shortcuts] Icon fetched and cached: ${shortcut.name} (via ${candidate})`);
+            try {
+                await ImageDB.saveImage(url, blob);
+                img.dataset.cached = 'true';
+            } catch (error) {
+                console.warn('Icon cache write failed', error);
+            }
             return true;
         };
 
         for (const candidate of this.getIconFallbackUrls(url)) {
+            if (!img.isConnected) return;
             try {
                 if (await tryApply(candidate)) return;
             } catch (e) {
@@ -430,63 +383,33 @@ const Shortcuts = {
         return new URL(href[1], resp.url || pageUrl).href;
     },
 
-    /**
-     * Show text fallback for a failed image
-     */
     showTextFallback(img) {
-        const parent = img.parentElement;
-        if (!parent) return;
-        const shortcutId = parent.id.replace('icon-', '');
-        const shortcut = this.shortcuts.find(s => s.id === shortcutId);
-
-        if (shortcut) {
-            img.style.display = 'none';
-            parent.innerHTML = `<span class="emoji">${this.escapeHtml(shortcut.name.charAt(0).toUpperCase())}</span>`;
-        }
+        const initial = Array.from(img.alt)[0] || '?';
+        const label = document.createElement('span');
+        label.className = 'emoji';
+        label.textContent = initial.toUpperCase();
+        img.parentElement?.replaceChildren(label);
     },
 
-    /**
-     * 获取图标 HTML
-     * @param {Object} shortcut - 快捷方式对象
-     * @param {string|null} preResolvedUrl - 预解析的 blob URL (来自缓存)
-     */
-    getIconHtml(shortcut, preResolvedUrl = null) {
-        const isCached = !!preResolvedUrl;
-
-        if (shortcut.icon === 'auto' || !shortcut.icon) {
-            // 自动 favicon
-            const cacheKey = this.getIconCacheKey(shortcut);
-            if (isCached) {
-                // 有缓存，直接使用 blob URL
-                return `<img src="${preResolvedUrl}" data-src="${this.escapeHtml(cacheKey)}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
-            } else {
-                // 没有缓存，使用占位符，等待后续异步加载
-                // 不直接使用网络 URL，避免离线时报错
-                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${this.escapeHtml(cacheKey)}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
-            }
-        } else if (shortcut.icon.startsWith('http')) {
-            // 自定义 URL 图标
-            if (isCached) {
-                return `<img src="${preResolvedUrl}" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
-            } else {
-                // 没有缓存，使用占位符
-                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
-            }
-        } else if (shortcut.icon.startsWith('local-')) {
-            // 本地上传图标
-            if (isCached) {
-                return `<img src="${preResolvedUrl}" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
-            } else {
-                // 本地图标必须从缓存加载，使用占位符
-                return `<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="false" data-need-fetch="true" alt="${this.escapeHtml(shortcut.name)}">`;
-            }
-        } else if (shortcut.icon.startsWith('builtin:')) {
-            const url = this.getBuiltinIconUrl(shortcut.icon);
-            return `<img src="${this.escapeHtml(url)}" data-src="${this.escapeHtml(shortcut.icon)}" data-cached="true" alt="${this.escapeHtml(shortcut.name)}">`;
-        } else {
-            // Emoji
-            return `<span class="emoji">${this.escapeHtml(shortcut.icon)}</span>`;
+    getIconHtml(shortcut) {
+        const icon = shortcut.icon || 'auto';
+        const alt = this.escapeHtml(shortcut.name);
+        if (icon.startsWith('builtin:')) {
+            const url = this.getBuiltinIconUrl(icon);
+            return `<img src="${this.escapeHtml(url)}" data-src="${this.escapeHtml(icon)}" data-cached="true" alt="${alt}">`;
         }
+        if (icon !== 'auto' && !icon.startsWith('http') && !icon.startsWith('local-')) {
+            return `<span class="emoji">${this.escapeHtml(icon)}</span>`;
+        }
+        const key = this.getIconCacheKey(shortcut);
+        const existing = window.ImageDB?.objectUrlByKey.get(key);
+        if (existing) {
+            return `<img src="${this.escapeHtml(existing)}" data-src="${this.escapeHtml(key)}" data-cached="true" alt="${alt}">`;
+        }
+        const initial = this.escapeHtml(Array.from(shortcut.name)[0].toUpperCase());
+        const fallback = `<span class="emoji" aria-hidden="true">${initial}</span>`;
+        if (!key) return fallback;
+        return fallback + `<img hidden data-src="${this.escapeHtml(key)}" data-cached="false" data-need-fetch="true" alt="${alt}">`;
     },
 
     getBuiltinIconUrl(icon) {
@@ -1117,6 +1040,10 @@ const Shortcuts = {
                 const target = e.target;
                 if (!target || target.tagName !== 'IMG') return;
                 if (!target.closest('.shortcut-icon')) return;
+                if (target.hidden) {
+                    target.previousElementSibling?.remove();
+                    target.hidden = false;
+                }
                 if (target.dataset.cached === 'true') return;
 
                 const src = target.src;
@@ -1328,11 +1255,8 @@ const Shortcuts = {
                         order: Storage.nextOrder(data, categoryId)
                     });
                 });
-            // 等快捷方式持久化成功后再删除旧图。保存失败只回收刚上传的文件。
-            const oldIcon = id && this.editingShortcut.icon;
-            const obsolete = oldIcon && oldIcon.startsWith('local-') && !this.shortcuts.some(s => s.icon === oldIcon);
-            const unused = saved ? (obsolete && oldIcon) : uploadedKey;
-            if (unused) ImageDB.deleteImage(unused).catch(console.error);
+            // 旧图由写锁内的引用检查回收。写入失败时只清理本次上传。
+            if (!saved && uploadedKey) ImageDB.deleteImage(uploadedKey).catch(console.error);
             if (saved) this.hideModal();
         } finally {
             this.isSaving = false;
@@ -1608,6 +1532,9 @@ const Shortcuts = {
                         if (blob && idInput.value === id && uploadInput.dataset.keep === 'true' && !uploadInput.files.length) {
                             previewImg.src = ImageDB.getObjectUrl(shortcut.icon, blob);
                         }
+                    }).catch(error => {
+                        console.warn('Icon preview unavailable', error);
+                        if (idInput.value === id && !uploadInput.files.length) uploadPreview.style.display = 'none';
                     });
                 }
             } else {

@@ -134,12 +134,19 @@ const Storage = {
     return navigator.locks.request('mytab-data', task);
   },
 
+  localIconKeys(data) {
+    return new Set(data.shortcuts.map(s => s.icon).filter(key => key?.startsWith('local-')));
+  },
+
   async update(keys, change) {
     return this.withLock(async () => {
       const data = await this.getAll();
+      // popup 只新增快捷方式，未加载 ImageDB。
+      const previousKeys = keys.includes('shortcuts') && window.ImageDB && this.localIconKeys(data);
       if (change(data) === false) return null;
       const values = Object.fromEntries(keys.map(key => [key, data[key]]));
       await this.write(values);
+      if (previousKeys?.size) await ImageDB.releaseUnused(previousKeys, data);
       return data;
     });
   },

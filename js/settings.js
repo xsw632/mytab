@@ -181,28 +181,35 @@ const Settings = {
         }
     },
 
-    // 网络图片可以重新下载，本地上传的图标则必须和快捷方式一起备份。
-    localIconKeys(data) {
-        return new Set(data.shortcuts.map(s => s.icon).filter(key => key?.startsWith('local-')));
-    },
-
     async exportData() {
         try {
             const backup = await Storage.withLock(async () => {
                 const data = await Storage.getAll();
                 const localIcons = {};
-                for (const key of this.localIconKeys(data)) {
-                    const blob = await ImageDB.getImage(key);
-                    if (!blob) throw new Error('Local image missing: ' + key);
-                    localIcons[key] = await new Promise((resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = () => resolve(reader.result);
-                        reader.onerror = () => reject(reader.error);
-                        reader.readAsDataURL(blob);
-                    });
-                }
+                await Promise.all([...Storage.localIconKeys(data)].map(async key => {
+                    try {
+                        const blob = await ImageDB.getImage(key);
+                        if (!blob) return;
+                        localIcons[key] = await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result);
+                            reader.onerror = () => reject(reader.error);
+                            reader.readAsDataURL(blob);
+                        });
+                    } catch (error) {
+                        console.warn('Local icon unavailable for backup', error);
+                    }
+                }));
                 return { version: 2, exportedAt: new Date().toISOString(), data, localIcons };
             });
+            // 仅调整备份快照，保留原始引用以便图片库恢复后继续使用。
+            const missing = backup.data.shortcuts.filter(s =>
+                s.icon?.startsWith('local-') && !Object.hasOwn(backup.localIcons, s.icon));
+            if (missing.length) {
+                const names = missing.map(s => s.name).join('\n');
+                if (!confirm(I18N.t('exportMissingIcons') + '\n\n' + names)) return;
+                for (const shortcut of missing) shortcut.icon = 'auto';
+            }
             const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -230,7 +237,7 @@ const Settings = {
         })) return false;
         if (backup.version === 1) return true;
         if (!localIcons || typeof localIcons !== 'object' || Array.isArray(localIcons)) return false;
-        const keys = this.localIconKeys(data);
+        const keys = Storage.localIconKeys(data);
         return keys.size === Object.keys(localIcons).length && [...keys].every(key =>
             typeof localIcons[key] === 'string' && /^data:image\/[\w.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/i.test(localIcons[key])
         );
@@ -261,7 +268,7 @@ const Settings = {
         if (backup.version === 1) {
             try {
                 const missing = new Set();
-                for (const key of this.localIconKeys(backup.data)) {
+                for (const key of Storage.localIconKeys(backup.data)) {
                     if (!await ImageDB.getImage(key)) missing.add(key);
                 }
                 if (missing.size) {
@@ -281,6 +288,13 @@ const Settings = {
         const staged = new Map();
         try {
             await Storage.withLock(async () => {
+                // 损坏的存储也必须能从备份恢复，此时不猜测哪些旧图可删除。
+                let previousKeys;
+                try {
+                    previousKeys = Storage.localIconKeys(await Storage.getAll());
+                } catch (error) {
+                    console.warn('Skipping cleanup of unreadable data', error);
+                }
                 // 使用新键暂存，导入失败时旧记录引用的图片不会被改动。
                 for (const [key, blob] of images) {
                     const id = 'local-' + Storage.generateId();
@@ -298,6 +312,7 @@ const Settings = {
                     widgets: data.widgets,
                     currentCategory: data.currentCategory
                 });
+                if (previousKeys?.size) await ImageDB.releaseUnused(previousKeys, data);
             });
         } catch (error) {
             await Promise.allSettled([...staged.values()].map(id => ImageDB.deleteImage(id)));

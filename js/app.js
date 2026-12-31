@@ -16,7 +16,9 @@ const App = {
     contextTarget: null,
 
     async init() {
-        const dbReady = ImageDB.init();
+        // 图片库只是可选资源，打开失败或被阻塞不应影响首页和恢复入口。
+        ImageDB.init().then(() => ImageDB.migrateExistingIcons())
+            .catch(error => console.warn('MyTab image cache unavailable', error));
         let data;
         try {
             data = await Storage.getAll();
@@ -29,8 +31,6 @@ const App = {
         Settings.settings = data.settings;
         I18N.apply(data.settings.language);
         Settings.applyWallpaper();
-        await dbReady;
-        ImageDB.migrateExistingIcons();
         await Categories.init(data);
         await Shortcuts.init(data);
         await Settings.init(data, { skipWallpaper: true });
