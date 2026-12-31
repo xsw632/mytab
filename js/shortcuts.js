@@ -185,7 +185,7 @@ const Shortcuts = {
 
         container.innerHTML = itemsHtml + addBtnHtml;
 
-        if (navigator.onLine) {
+        if (!document.hidden && navigator.onLine) {
             widgets
                 .filter(w => w.type === 'weather')
                 .forEach(w => this.maybeRefreshWeather(w));
@@ -531,6 +531,25 @@ const Shortcuts = {
         }
     },
 
+    // 不重建整个网格，保留待办草稿、当前焦点和滚动位置。
+    refreshTimeWidgets(dayChanged) {
+        for (const widget of this.getCurrentWidgets()) {
+            if (widget.type === 'calendar' && dayChanged) this.updateWidgetCard(widget);
+            if (widget.type !== 'weather') continue;
+            if (widget.data.last) {
+                const meta = document.querySelector(`.widget-card[data-id="${CSS.escape(widget.id)}"] .wx-meta`);
+                if (meta) meta.textContent = this.weatherAge(widget.data.lastFetched);
+            }
+            if (navigator.onLine) this.maybeRefreshWeather(widget);
+        }
+    },
+
+    weatherAge(timestamp) {
+        if (!Number.isFinite(timestamp)) return '';
+        const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+        return I18N.format('minutesAgo', { minutes });
+    },
+
     getWidgetDisplayV2(widget) {
         const type = widget?.type || 'note';
         const title = widget?.title || this.getDefaultWidgetTitle(type);
@@ -609,9 +628,7 @@ const Shortcuts = {
         if (type === 'weather') {
             const city = (widget?.data?.city || '').trim();
             const last = widget?.data?.last;
-            const lastFetched = widget?.data?.lastFetched;
-            const ageMin = Number.isFinite(lastFetched) ? Math.floor((Date.now() - lastFetched) / 60000) : null;
-            const ageStr = ageMin === null ? '' : (window.I18N ? I18N.format('minutesAgo', { minutes: ageMin }) : `${ageMin} 分钟前`);
+            const ageStr = this.weatherAge(widget.data.lastFetched);
 
             if (last && typeof last.temp === 'number') {
                 return {

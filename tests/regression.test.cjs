@@ -656,3 +656,79 @@ test('删除、编辑和导入只回收最后一个引用已消失的图标，�
     await importAndReload(page, Buffer.from(JSON.stringify({ version: 1, data })));
     assert.deepEqual((await keys()).filter(key => key.startsWith('local-')), ['local-staged']);
 });
+
+test('跨月时只更新日历，恢复可见时校准日期、天气和时钟', async t => {
+    const { page } = await profile(t);
+    const start = new Date(2026, 0, 31, 23, 59, 45);
+    await page.clock.install({ time: start });
+    await page.evaluate(timestamp => App.commit(['widgets'], data => {
+        data.widgets = [
+            { id: 'calendar', categoryId: 'home', type: 'calendar', data: {} },
+            { id: 'weather', categoryId: 'home', type: 'weather', data: {
+                city: 'Shanghai', last: { temp: 8 }, lastFetched: timestamp - 5 * 60 * 1000
+            } },
+            { id: 'todo', categoryId: 'home', type: 'todo', data: { items: [] } }
+        ];
+    }), start.getTime());
+    await page.reload();
+    await ready(page);
+    assert.equal(await page.textContent('.cal-cell.today'), '31');
+    await page.evaluate(() => {
+        window.weatherCalls = 0;
+        Shortcuts.fetchWeatherByCity = async () => {
+            window.weatherCalls++;
+            return { fetchedAt: Date.now(), last: { temp: 12 } };
+        };
+        window.calendarBefore = document.querySelector('.cal-grid');
+        window.iconBefore = document.querySelector('.shortcut-icon img');
+        document.querySelector('.widget-todo-add').click();
+        document.querySelector('.todo-inline-input').value = '草稿';
+    });
+    await page.clock.fastForward(20000);
+    assert.match(await page.textContent('#date'), /2月1日/);
+    assert.match(await page.textContent('.cal-meta'), /2月/);
+    assert.equal(await page.textContent('.cal-cell.today'), '1');
+    assert.equal(await page.evaluate(() => window.calendarBefore.isConnected), false);
+    assert.equal(await page.evaluate(() => window.weatherCalls), 0);
+
+    const setHidden = hidden => page.evaluate(value => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await setHidden(true);
+    await page.clock.fastForward(24 * 3600 * 1000);
+    assert.equal(await page.evaluate(() => window.weatherCalls), 0);
+    await setHidden(false);
+    await page.waitForFunction(() => document.querySelector('.wx-temp').textContent.includes('12'));
+    assert.equal(await page.evaluate(() => window.weatherCalls), 1);
+    assert.equal(await page.textContent('.cal-cell.today'), '2');
+    assert.match(await page.textContent('#date'), /2月2日/);
+    assert.equal(await page.evaluate(() => window.iconBefore.isConnected), true);
+    assert.equal(await page.inputValue('.todo-inline-input'), '草稿');
+    await page.evaluate(() => Settings.change({ showSeconds: true }));
+    const before = await page.textContent('#time');
+    await page.clock.fastForward(1000);
+    assert.notEqual(await page.textContent('#time'), before);
+});
+
+test('删除分类按原有混合顺序移回首页，置顶和首页原顺序在刷新后保留', async t => {
+    const { page } = await profile(t);
+    await page.evaluate(() => App.commit(['categories', 'shortcuts', 'widgets'], data => {
+        data.categories.push({ id: 'work', name: 'Work', icon: 'W' });
+        data.shortcuts.push({ id: 's', name: 'S', url: 'https://s.test', categoryId: 'work', icon: 'S', order: 1 });
+        data.widgets = [
+            { id: 'bottom', type: 'calendar', data: {}, categoryId: 'work', order: 2 },
+            { id: 'first', type: 'todo', data: { items: [] }, categoryId: 'work', order: 0 },
+            { id: 'pin', type: 'note', data: { content: '置顶', pinned: true }, categoryId: 'work', order: 3 }
+        ];
+    }));
+    const order = () => page.locator('#shortcutsGrid [data-kind]').evaluateAll(cards => cards.map(c => c.dataset.id));
+    await page.click('.category-item[data-id=work]');
+    await page.waitForSelector('a[title=S]');
+    assert.deepEqual(await order(), ['pin', 'first', 's', 'bottom']);
+    page.on('dialog', d => d.accept());
+    await page.evaluate(() => Categories.delete('work'));
+    await page.reload();
+    await ready(page);
+    assert.deepEqual(await order(), ['pin', '1', '2', '3', '4', '5', '6', 'first', 's', 'bottom']);
+});

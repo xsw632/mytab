@@ -308,8 +308,11 @@ const Categories = {
             const category = data.categories.find(c => c.id === id);
             if (!category || category.isDefault) return false;
             let order = Storage.nextOrder(data, 'home');
-            for (const item of [...data.shortcuts, ...data.widgets]) {
-                if (item.categoryId !== id) continue;
+            const moving = Shortcuts.getCurrentItems(
+                data.shortcuts.filter(s => s.categoryId === id),
+                data.widgets.filter(w => w.categoryId === id)
+            );
+            for (const { item } of moving) {
                 item.categoryId = 'home';
                 item.order = order++;
             }

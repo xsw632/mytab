@@ -36,7 +36,10 @@ const App = {
         await Settings.init(data, { skipWallpaper: true });
 
         this.updateClock();
-        setInterval(() => this.updateClock(), 1000);
+        document.addEventListener('visibilitychange', () => this.updateClock(true));
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) this.updateClock(true);
+        });
         this.bindEvents();
         Storage.watch(latest => this.sync(latest));
     },
@@ -120,12 +123,25 @@ const App = {
     /**
      * 更新时钟显示
      */
-    updateClock() {
+    updateClock(resumed = false) {
+        clearTimeout(this.clockTimer);
+        if (document.hidden) return;
+        const now = new Date();
+        const day = now.toDateString();
+        const minute = Math.floor(now.getTime() / 60000);
+        if (resumed || (this.clockDay && (day !== this.clockDay || minute !== this.clockMinute))) {
+            Shortcuts.refreshTimeWidgets(day !== this.clockDay);
+        }
+        this.clockDay = day;
+        this.clockMinute = minute;
+        // 对齐下一秒或下一分钟，不在后台标签页轮询。
+        const interval = Settings.settings.showClock && Settings.settings.showSeconds ? 1000 : 60000;
+        this.clockTimer = setTimeout(() => this.updateClock(), interval - now.getTime() % interval);
+
         const timeEl = document.getElementById('time');
         const greetingEl = document.getElementById('greeting');
         const dateEl = document.getElementById('date');
 
-        const now = new Date();
         const hours = now.getHours();
         const minutes = now.getMinutes();
         const seconds = now.getSeconds();
