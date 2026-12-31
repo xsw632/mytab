@@ -83,7 +83,13 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.9)),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.03), rgba(0, 0, 0, 0.03) 1px, transparent 1px, transparent 26px);
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.03),
+      rgba(0, 0, 0, 0.03) 1px,
+      transparent 1px,
+      transparent 26px
+    );
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
   color: #111827;
   text-shadow: none;
@@ -134,8 +140,8 @@
   overflow: hidden;
 }
 
-.widget-card[data-type="calendar"] .widget-body,
-.widget-card[data-type="todo"] .widget-body {
+.widget-card[data-type='calendar'] .widget-body,
+.widget-card[data-type='todo'] .widget-body {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -175,7 +181,8 @@
   padding: 2px 6px;
   border-radius: 8px;
   background: rgba(17, 24, 39, 0.08);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
   font-size: 12px;
 }
 
@@ -217,7 +224,7 @@
   min-width: 0;
 }
 
-.todo-item input[type="checkbox"] {
+.todo-item input[type='checkbox'] {
   width: 16px;
   height: 16px;
   accent-color: rgba(255, 255, 255, 0.85);

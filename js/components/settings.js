@@ -33,10 +33,19 @@ const Settings = {
         { id: 'landscape7', url: 'https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1920&q=80' },
         { id: 'landscape8', url: 'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?w=1920&q=80' },
         { id: 'landscape9', url: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1920&q=80' },
-        { id: 'landscape10', url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1920&q=80' },
-        { id: 'landscape11', url: 'https://images.unsplash.com/photo-1511497584788-876760111969?w=1920&q=80' },
+        {
+            id: 'landscape10',
+            url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1920&q=80',
+        },
+        {
+            id: 'landscape11',
+            url: 'https://images.unsplash.com/photo-1511497584788-876760111969?w=1920&q=80',
+        },
         { id: 'landscape12', url: 'https://images.unsplash.com/photo-1559128010-7c1ad6e1b6a5?w=1920&q=80' },
-        { id: 'landscape13', url: 'https://images.unsplash.com/photo-1507371341162-fe63244634c5?w=1920&q=80' }
+        {
+            id: 'landscape13',
+            url: 'https://images.unsplash.com/photo-1507371341162-fe63244634c5?w=1920&q=80',
+        },
     ],
 
     // 搜索引擎配置
@@ -44,23 +53,23 @@ const Settings = {
         google: {
             name: 'Google',
             url: 'https://www.google.com/search?q=',
-            icon: 'images/builtin/google.svg'
+            icon: 'images/builtin/google.svg',
         },
         bing: {
             name: 'Bing',
             url: 'https://www.bing.com/search?q=',
-            icon: 'images/builtin/bing.svg'
+            icon: 'images/builtin/bing.svg',
         },
         baidu: {
             name: '百度',
             url: 'https://www.baidu.com/s?wd=',
-            icon: 'images/builtin/baidu.svg'
+            icon: 'images/builtin/baidu.svg',
         },
         duckduckgo: {
             name: 'DuckDuckGo',
             url: 'https://duckduckgo.com/?q=',
-            icon: 'images/builtin/duckduckgo.svg'
-        }
+            icon: 'images/builtin/duckduckgo.svg',
+        },
     },
 
     /**
@@ -68,7 +77,7 @@ const Settings = {
      */
     async init(data, { skipWallpaper = false } = {}) {
         Log.debug('Settings.init() called');
-        data = data || await Storage.getAll();
+        data = data || (await Storage.getAll());
         this.settings = data.settings;
         Log.debug('Loaded settings:', this.settings);
         this.applySettings({ skipWallpaper });
@@ -104,9 +113,11 @@ const Settings = {
         }
         const toggleSidebarBtn = document.getElementById('toggleSidebar');
         if (toggleSidebarBtn) {
-            const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
+            const t = (key, fallback) => (window.I18N ? I18N.t(key) : fallback);
             const isCollapsed = sidebar?.classList.contains('collapsed');
-            toggleSidebarBtn.title = isCollapsed ? t('toggleSidebarExpand', '展开侧边栏') : t('toggleSidebarCollapse', '收起侧边栏');
+            toggleSidebarBtn.title = isCollapsed
+                ? t('toggleSidebarExpand', '展开侧边栏')
+                : t('toggleSidebarCollapse', '收起侧边栏');
         }
         setSectionVisible(clockSection, this.settings.showClock);
         setSectionVisible(searchSection, this.settings.showSearch);
@@ -157,7 +168,11 @@ const Settings = {
                     if (blob) {
                         Log.debug('Wallpaper cache hit');
                         finalUrl = ImageDB.getObjectUrl(wpUrl, blob);
-                    } else if (wpUrl.startsWith('http') && navigator.onLine && ImageDB.isCacheableUrl(wpUrl)) {
+                    } else if (
+                        wpUrl.startsWith('http') &&
+                        navigator.onLine &&
+                        ImageDB.isCacheableUrl(wpUrl)
+                    ) {
                         // 没有缓存且联网：先用原始 URL 立即显示，后台下载缓存供下次使用
                         Log.debug('Wallpaper cache miss, caching in background...');
                         ImageDB.saveFromUrl(wpUrl);
@@ -248,8 +263,12 @@ const Settings = {
         for (const button of container.children) {
             const id = button.dataset.id;
             const active = id === this.settings.wallpaper && !this.settings.customWallpaper;
-            const name = id === 'none' ? I18N.t('popupWallpaperNone')
-                : id.startsWith('gradient') ? I18N.format('gradientName', { n: id.slice(8) }) : I18N.t(id);
+            const name =
+                id === 'none'
+                    ? I18N.t('popupWallpaperNone')
+                    : id.startsWith('gradient')
+                      ? I18N.format('gradientName', { n: id.slice(8) })
+                      : I18N.t(id);
             button.classList.toggle('active', active);
             button.setAttribute('aria-pressed', String(active));
             button.title = name;
@@ -284,7 +303,7 @@ const Settings = {
 
         // 点击遮罩关闭
         if (settingsModal) {
-            settingsModal.addEventListener('click', (e) => {
+            settingsModal.addEventListener('click', e => {
                 if (e.target === settingsModal) {
                     Modal.close(settingsModal);
                 }
@@ -293,7 +312,7 @@ const Settings = {
 
         wallpaperGrid?.addEventListener('click', async e => {
             const option = e.target.closest('.wallpaper-option');
-            if (option && await this.change({ wallpaper: option.dataset.id, customWallpaper: '' })) {
+            if (option && (await this.change({ wallpaper: option.dataset.id, customWallpaper: '' }))) {
                 customWallpaperUrl.value = '';
             }
         });
@@ -304,9 +323,13 @@ const Settings = {
         });
 
         const fields = {
-            clockFormat: 'clockFormat', showSeconds: 'showSeconds',
-            defaultSearchEngine: 'searchEngine', languageSelect: 'language',
-            showSidebar: 'showSidebar', showClock: 'showClock', showSearch: 'showSearch'
+            clockFormat: 'clockFormat',
+            showSeconds: 'showSeconds',
+            defaultSearchEngine: 'searchEngine',
+            languageSelect: 'language',
+            showSidebar: 'showSidebar',
+            showClock: 'showClock',
+            showSearch: 'showSearch',
         };
         for (const [id, key] of Object.entries(fields)) {
             const input = document.getElementById(id);
@@ -327,5 +350,5 @@ const Settings = {
             importInput.value = '';
             if (file) await this.importData(file);
         });
-    }
+    },
 };

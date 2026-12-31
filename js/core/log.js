@@ -2,5 +2,5 @@
 const Log = {
     debug(...args) {
         if (globalThis.MYTAB_DEBUG === true) console.debug('[MyTab]', ...args);
-    }
+    },
 };

@@ -25,8 +25,8 @@ const IconPicker = {
                 iconOptions.forEach(opt => opt.classList.remove('active'));
                 option.classList.add('active');
 
-                iconInput.style.display = (type === 'custom' || type === 'emoji') ? 'block' : 'none';
-                emojiPicker.style.display = (type === 'emoji') ? 'block' : 'none';
+                iconInput.style.display = type === 'custom' || type === 'emoji' ? 'block' : 'none';
+                emojiPicker.style.display = type === 'emoji' ? 'block' : 'none';
 
                 if (type === 'upload') {
                     iconUploadInput.click();
@@ -42,7 +42,9 @@ const IconPicker = {
                     iconInput.placeholder = window.I18N ? I18N.t('iconPlaceholderUrl') : '输入图片 URL...';
                     iconCandidates.style.display = 'none';
                 } else if (type === 'emoji') {
-                    iconInput.placeholder = window.I18N ? I18N.t('iconPlaceholderEmoji') : '输入或选择表情符号...';
+                    iconInput.placeholder = window.I18N
+                        ? I18N.t('iconPlaceholderEmoji')
+                        : '输入或选择表情符号...';
                     EmojiPicker.reset(emojiPicker, getEl('emojiGrid'));
                     iconCandidates.style.display = 'none';
                 } else {
@@ -59,7 +61,7 @@ const IconPicker = {
             iconCandidates.replaceChildren();
             iconCandidates.style.display = 'none';
         });
-        shortcutUrlInput?.addEventListener('blur', (e) => {
+        shortcutUrlInput?.addEventListener('blur', e => {
             if (e.relatedTarget?.closest('button, .icon-option')) return;
             const activeOption = document.querySelector('.icon-option.active');
             if (activeOption && activeOption.dataset.type === 'auto') {
@@ -69,7 +71,7 @@ const IconPicker = {
         });
 
         // Icon candidate selection
-        iconCandidates?.addEventListener('click', (e) => {
+        iconCandidates?.addEventListener('click', e => {
             const candidate = e.target.closest('.icon-candidate');
             if (candidate) {
                 document.querySelectorAll('.icon-candidate').forEach(c => c.classList.remove('active'));
@@ -84,12 +86,16 @@ const IconPicker = {
 
         const removeUpload = getEl('removeUpload');
 
-        uploadInput?.addEventListener('change', (e) => {
+        uploadInput?.addEventListener('change', e => {
             const file = e.target.files[0];
             if (file) {
                 const reader = new FileReader();
-                reader.onload = (event) => {
-                    if (uploadInput.files[0] !== file || !document.querySelector('.icon-option.active[data-type="upload"]')) return;
+                reader.onload = event => {
+                    if (
+                        uploadInput.files[0] !== file ||
+                        !document.querySelector('.icon-option.active[data-type="upload"]')
+                    )
+                        return;
                     if (previewImg) previewImg.src = event.target.result;
                     if (uploadPreview) uploadPreview.style.display = 'flex';
                 };
@@ -164,14 +170,22 @@ const IconPicker = {
             emojiPicker.style.display = 'none';
             if (uploadPreview && previewImg) {
                 uploadPreview.style.display = 'flex';
-                ImageDB.getImage(shortcut.icon).then(blob => {
-                    if (blob && idInput.value === id && uploadInput.dataset.keep === 'true' && !uploadInput.files.length) {
-                        previewImg.src = ImageDB.getObjectUrl(shortcut.icon, blob);
-                    }
-                }).catch(error => {
-                    console.warn('Icon preview unavailable', error);
-                    if (idInput.value === id && !uploadInput.files.length) uploadPreview.style.display = 'none';
-                });
+                ImageDB.getImage(shortcut.icon)
+                    .then(blob => {
+                        if (
+                            blob &&
+                            idInput.value === id &&
+                            uploadInput.dataset.keep === 'true' &&
+                            !uploadInput.files.length
+                        ) {
+                            previewImg.src = ImageDB.getObjectUrl(shortcut.icon, blob);
+                        }
+                    })
+                    .catch(error => {
+                        console.warn('Icon preview unavailable', error);
+                        if (idInput.value === id && !uploadInput.files.length)
+                            uploadPreview.style.display = 'none';
+                    });
             }
         } else {
             document.querySelector('.icon-option[data-type="emoji"]').classList.add('active');
@@ -189,7 +203,7 @@ const IconPicker = {
     async updateIconCandidates(url) {
         const container = document.getElementById('iconCandidates');
         if (!container) return;
-        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
+        const t = (key, fallback) => (window.I18N ? I18N.t(key) : fallback);
 
         const requestId = ++this.iconCandidateRequestId;
 
@@ -230,8 +244,8 @@ const IconPicker = {
             const timeoutId = setTimeout(() => controller.abort(), 2500);
             const response = await fetch(fullUrl, {
                 mode: 'cors',
-                headers: { 'Accept': 'text/html' },
-                signal: controller.signal
+                headers: { Accept: 'text/html' },
+                signal: controller.signal,
             });
             clearTimeout(timeoutId);
             if (response.ok) {
@@ -240,7 +254,9 @@ const IconPicker = {
                 const doc = parser.parseFromString(html, 'text/html');
 
                 // 查找 apple-touch-icon (最高清)
-                const appleIcon = doc.querySelector('link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]');
+                const appleIcon = doc.querySelector(
+                    'link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]'
+                );
                 if (appleIcon && appleIcon.href) {
                     const iconUrl = new URL(appleIcon.getAttribute('href'), fullUrl).href;
                     addCandidate(iconUrl, -1); // 最高优先级
@@ -293,11 +309,17 @@ const IconPicker = {
                 <path d="M21 21l-4.35-4.35"></path>
             </svg>
         `;
-        searchBtn.onclick = (e) => {
+        searchBtn.onclick = e => {
             e.stopPropagation();
-            const query = hostname.split('.').filter(p => p !== 'com' && p !== 'google' && p !== 'www').join(' ');
-            window.open(`https://www.google.com/search?q=${encodeURIComponent(query + ' logo icon png')}&tbm=isch`, '_blank');
+            const query = hostname
+                .split('.')
+                .filter(p => p !== 'com' && p !== 'google' && p !== 'www')
+                .join(' ');
+            window.open(
+                `https://www.google.com/search?q=${encodeURIComponent(query + ' logo icon png')}&tbm=isch`,
+                '_blank'
+            );
         };
         container.appendChild(searchBtn);
-    }
+    },
 };

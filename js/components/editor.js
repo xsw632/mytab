@@ -5,7 +5,7 @@ const ItemEditor = {
     activeAddTab: 'shortcut',
 
     bindEvents() {
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const closeBtn = getEl('closeShortcutModal');
         const cancelBtn = getEl('cancelShortcut');
         const saveBtn = getEl('saveShortcut');
@@ -17,7 +17,8 @@ const ItemEditor = {
         IconPicker.bindEvents();
         addTabShortcut?.addEventListener('click', () => {
             this.setAddItemTab('shortcut');
-            if (modalTitle) modalTitle.textContent = window.I18N ? I18N.t('addShortcutTitle') : '添加快捷方式';
+            if (modalTitle)
+                modalTitle.textContent = window.I18N ? I18N.t('addShortcutTitle') : '添加快捷方式';
             getEl('shortcutName')?.focus();
         });
 
@@ -57,7 +58,7 @@ const ItemEditor = {
     async save() {
         if (this.isSaving) return;
 
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const idInput = getEl('editShortcutId');
         const nameInput = getEl('shortcutName');
         const urlInput = getEl('shortcutUrl');
@@ -101,7 +102,9 @@ const ItemEditor = {
 
             if (type === 'upload' && uploadInput?.files[0]) {
                 const file = uploadInput.files[0];
-                Log.debug(`[Shortcuts] User selected file to upload: ${file.name}, size: ${file.size}, type: ${file.type}`);
+                Log.debug(
+                    `[Shortcuts] User selected file to upload: ${file.name}, size: ${file.size}, type: ${file.type}`
+                );
                 const iconId = 'local-' + Storage.generateId();
                 try {
                     const preview = new Image();
@@ -126,16 +129,26 @@ const ItemEditor = {
                 icon = editor.shortcut.icon;
             }
             const saved = id
-                ? await App.commitEdit('shortcuts', editor.shortcut, { name, url, icon }, {
-                    fields: item => ({ name: item.name, url: item.url, icon: item.icon || 'auto' })
-                })
+                ? await App.commitEdit(
+                      'shortcuts',
+                      editor.shortcut,
+                      { name, url, icon },
+                      {
+                          fields: item => ({ name: item.name, url: item.url, icon: item.icon || 'auto' }),
+                      }
+                  )
                 : await App.commit(['shortcuts'], data => {
-                    if (!data.categories.some(c => c.id === categoryId)) throw new Error('Category unavailable');
-                    data.shortcuts.push({
-                        id: Storage.generateId(), name, url, icon, categoryId,
-                        order: Storage.nextOrder(data, categoryId)
-                    });
-                });
+                      if (!data.categories.some(c => c.id === categoryId))
+                          throw new Error('Category unavailable');
+                      data.shortcuts.push({
+                          id: Storage.generateId(),
+                          name,
+                          url,
+                          icon,
+                          categoryId,
+                          order: Storage.nextOrder(data, categoryId),
+                      });
+                  });
             // 旧图由写锁内的引用检查回收。写入失败时只清理本次上传。
             if (!saved && uploadedKey) ImageDB.deleteImage(uploadedKey).catch(console.error);
             if (saved && this.editor === editor) this.hideModal();
@@ -164,14 +177,14 @@ const ItemEditor = {
             const id = idInput.value;
             const editor = this.editor;
             const type = id ? editor.widget.type : typeEl.value;
-            const size = (sizeEl?.value === '4') ? '4' : '8';
+            const size = sizeEl?.value === '4' ? '4' : '8';
             const title = titleEl.dataset.automatic === 'true' ? '' : titleEl.value.trim();
 
             let data = {};
             if (type === 'note') {
                 data = {
                     content: noteEl?.value || '',
-                    pinned: notePinnedEl?.checked === true
+                    pinned: notePinnedEl?.checked === true,
                 };
             } else if (type === 'todo') {
                 data = { items: [] };
@@ -187,7 +200,7 @@ const ItemEditor = {
                 data = {
                     city,
                     last: null,
-                    lastFetched: null
+                    lastFetched: null,
                 };
             }
 
@@ -195,15 +208,19 @@ const ItemEditor = {
             const widget = { type, size, title, data };
             const saved = id
                 ? await App.commitEdit('widgets', editor.widget, Items.widgetFields(widget), {
-                    fields: Items.widgetFields, apply: Items.applyWidgetChanges
-                })
+                      fields: Items.widgetFields,
+                      apply: Items.applyWidgetChanges,
+                  })
                 : await App.commit(['widgets'], latest => {
-                    if (!latest.categories.some(c => c.id === categoryId)) throw new Error('Category unavailable');
-                    latest.widgets.push({
-                        id: Storage.generateId(), ...widget, categoryId,
-                        order: Storage.nextOrder(latest, categoryId)
-                    });
-                });
+                      if (!latest.categories.some(c => c.id === categoryId))
+                          throw new Error('Category unavailable');
+                      latest.widgets.push({
+                          id: Storage.generateId(),
+                          ...widget,
+                          categoryId,
+                          order: Storage.nextOrder(latest, categoryId),
+                      });
+                  });
             // 渲染时会自动刷新未缓存的天气。
             if (saved && this.editor === editor) this.hideModal();
         } finally {
@@ -214,7 +231,7 @@ const ItemEditor = {
 
     showModal({ shortcut, widget } = {}) {
         this.editor = {};
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const modal = getEl('shortcutModal');
         const title = getEl('shortcutModalTitle');
         const nameInput = getEl('shortcutName');
@@ -283,5 +300,5 @@ const ItemEditor = {
         IconPicker.iconCandidateRequestId++;
         const modal = document.getElementById('shortcutModal');
         Modal.close(modal);
-    }
+    },
 };

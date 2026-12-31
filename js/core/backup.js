@@ -8,25 +8,28 @@ const Backup = {
             const backup = await Storage.withLock(async () => {
                 const data = await Storage.getAll();
                 const localIcons = {};
-                await Promise.all([...Storage.localIconKeys(data)].map(async key => {
-                    try {
-                        const blob = await ImageDB.getImage(key);
-                        if (!blob) return;
-                        localIcons[key] = await new Promise((resolve, reject) => {
-                            const reader = new FileReader();
-                            reader.onload = () => resolve(reader.result);
-                            reader.onerror = () => reject(reader.error);
-                            reader.readAsDataURL(blob);
-                        });
-                    } catch (error) {
-                        console.warn('Local icon unavailable for backup', error);
-                    }
-                }));
+                await Promise.all(
+                    [...Storage.localIconKeys(data)].map(async key => {
+                        try {
+                            const blob = await ImageDB.getImage(key);
+                            if (!blob) return;
+                            localIcons[key] = await new Promise((resolve, reject) => {
+                                const reader = new FileReader();
+                                reader.onload = () => resolve(reader.result);
+                                reader.onerror = () => reject(reader.error);
+                                reader.readAsDataURL(blob);
+                            });
+                        } catch (error) {
+                            console.warn('Local icon unavailable for backup', error);
+                        }
+                    })
+                );
                 return { version: 2, exportedAt: new Date().toISOString(), data, localIcons };
             });
             // 仅调整备份快照，保留原始引用以便图片库恢复后继续使用。
-            const missing = backup.data.shortcuts.filter(s =>
-                Items.iconType(s.icon) === 'upload' && !Object.hasOwn(backup.localIcons, s.icon));
+            const missing = backup.data.shortcuts.filter(
+                s => Items.iconType(s.icon) === 'upload' && !Object.hasOwn(backup.localIcons, s.icon)
+            );
             if (missing.length) {
                 const names = missing.map(s => s.name).join('\n');
                 if (!confirm(I18N.t('exportMissingIcons') + '\n\n' + names)) return;
@@ -51,18 +54,26 @@ const Backup = {
     isValidBackup(backup) {
         if (![1, 2].includes(backup?.version) || !Storage.isValidData(backup.data)) return false;
         const { data, localIcons } = backup;
-        if (!data.shortcuts.every(s => {
-            try {
-                return ['https:', 'http:', 'file:'].includes(new URL(s.url).protocol);
-            } catch {
-                return false;
-            }
-        })) return false;
+        if (
+            !data.shortcuts.every(s => {
+                try {
+                    return ['https:', 'http:', 'file:'].includes(new URL(s.url).protocol);
+                } catch {
+                    return false;
+                }
+            })
+        )
+            return false;
         if (backup.version === 1) return true;
         if (!localIcons || typeof localIcons !== 'object' || Array.isArray(localIcons)) return false;
         const keys = Storage.localIconKeys(data);
-        return keys.size === Object.keys(localIcons).length && [...keys].every(key =>
-            typeof localIcons[key] === 'string' && /^data:image\/[\w.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/i.test(localIcons[key])
+        return (
+            keys.size === Object.keys(localIcons).length &&
+            [...keys].every(
+                key =>
+                    typeof localIcons[key] === 'string' &&
+                    /^data:image\/[\w.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/i.test(localIcons[key])
+            )
         );
     },
 
@@ -92,7 +103,7 @@ const Backup = {
             try {
                 const missing = new Set();
                 for (const key of Storage.localIconKeys(backup.data)) {
-                    if (!await ImageDB.getImage(key)) missing.add(key);
+                    if (!(await ImageDB.getImage(key))) missing.add(key);
                 }
                 if (missing.size) {
                     for (const shortcut of backup.data.shortcuts) {
@@ -133,7 +144,7 @@ const Backup = {
                     categories: data.categories,
                     shortcuts: data.shortcuts,
                     widgets: data.widgets,
-                    currentCategory: data.currentCategory
+                    currentCategory: data.currentCategory,
                 });
                 if (previousKeys?.size) await ImageDB.releaseUnused(previousKeys, data);
             });
@@ -144,5 +155,5 @@ const Backup = {
             return;
         }
         location.reload();
-    }
+    },
 };

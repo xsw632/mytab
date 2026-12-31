@@ -32,12 +32,17 @@ I18N.dict.es = {
     landscape12: 'Isla',
     landscape13: 'Otoño',
     iconBuiltin: 'Integrado',
-    saveDataFailed: 'No se pudo guardar. Se conservaron los datos previos. Comprueba el espacio disponible e inténtalo de nuevo.',
-    readDataFailed: 'No se pudieron leer los datos. Se conservó el original. Importa una copia válida en Ajustes.',
-    legacyIconsMissing: 'Esta copia antigua no incluye las imágenes. Los iconos que falten se obtendrán automáticamente.',
+    saveDataFailed:
+        'No se pudo guardar. Se conservaron los datos previos. Comprueba el espacio disponible e inténtalo de nuevo.',
+    readDataFailed:
+        'No se pudieron leer los datos. Se conservó el original. Importa una copia válida en Ajustes.',
+    legacyIconsMissing:
+        'Esta copia antigua no incluye las imágenes. Los iconos que falten se obtendrán automáticamente.',
     close: 'Cerrar',
-    exportMissingIcons: 'Faltan los iconos locales de estos accesos directos. ¿Usar iconos automáticos en la copia? Tus datos actuales no cambiarán.',
-    editConflict: 'Otra pestaña cambió estos valores. ¿Sobrescribirlos con tus cambios? Cancela para conservar el borrador.',
+    exportMissingIcons:
+        'Faltan los iconos locales de estos accesos directos. ¿Usar iconos automáticos en la copia? Tus datos actuales no cambiarán.',
+    editConflict:
+        'Otra pestaña cambió estos valores. ¿Sobrescribirlos con tus cambios? Cancela para conservar el borrador.',
     exportDataFailed: 'Error al crear la copia. Comprueba los datos y los iconos que subiste.',
     wallpaper: 'Fondo',
     customWallpaper: 'Fondo personalizado',
@@ -147,6 +152,7 @@ I18N.dict.es = {
     backupRestore: 'Copia de seguridad y restauración',
     exportData: 'Exportar datos',
     importData: 'Importar datos',
-    importConfirm: 'La importación sobrescribirá tus categorías, accesos directos, widgets y ajustes actuales. ¿Continuar?',
-    importInvalid: 'Error al importar: no es un archivo de copia de seguridad válido de MyTab'
+    importConfirm:
+        'La importación sobrescribirá tus categorías, accesos directos, widgets y ajustes actuales. ¿Continuar?',
+    importInvalid: 'Error al importar: no es un archivo de copia de seguridad válido de MyTab',
 };

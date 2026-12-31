@@ -32,12 +32,17 @@ I18N.dict.de = {
     landscape12: 'Insel',
     landscape13: 'Herbst',
     iconBuiltin: 'Integriert',
-    saveDataFailed: 'Speichern fehlgeschlagen. Die bisherigen Daten bleiben erhalten. Bitte prüfe den Speicherplatz und versuche es erneut.',
-    readDataFailed: 'Daten nicht lesbar. Das Original bleibt erhalten. Importiere in den Einstellungen eine gültige Sicherung.',
-    legacyIconsMissing: 'Diese ältere Sicherung enthält keine Bilddateien. Fehlende Symbole werden automatisch abgerufen.',
+    saveDataFailed:
+        'Speichern fehlgeschlagen. Die bisherigen Daten bleiben erhalten. Bitte prüfe den Speicherplatz und versuche es erneut.',
+    readDataFailed:
+        'Daten nicht lesbar. Das Original bleibt erhalten. Importiere in den Einstellungen eine gültige Sicherung.',
+    legacyIconsMissing:
+        'Diese ältere Sicherung enthält keine Bilddateien. Fehlende Symbole werden automatisch abgerufen.',
     close: 'Schließen',
-    exportMissingIcons: 'Die lokalen Symbole dieser Verknüpfungen fehlen. Für diese Einträge in der Sicherung automatische Symbole verwenden? Die aktuellen Daten bleiben unverändert.',
-    editConflict: 'Ein anderer Tab hat die folgenden Werte geändert. Mit deinen Änderungen überschreiben? Abbrechen behält deinen Entwurf.',
+    exportMissingIcons:
+        'Die lokalen Symbole dieser Verknüpfungen fehlen. Für diese Einträge in der Sicherung automatische Symbole verwenden? Die aktuellen Daten bleiben unverändert.',
+    editConflict:
+        'Ein anderer Tab hat die folgenden Werte geändert. Mit deinen Änderungen überschreiben? Abbrechen behält deinen Entwurf.',
     exportDataFailed: 'Sicherung fehlgeschlagen. Prüfe die Daten und hochgeladenen Symbole.',
     wallpaper: 'Hintergrundbild',
     customWallpaper: 'Eigenes Hintergrundbild',
@@ -147,6 +152,7 @@ I18N.dict.de = {
     backupRestore: 'Sichern & Wiederherstellen',
     exportData: 'Daten exportieren',
     importData: 'Daten importieren',
-    importConfirm: 'Beim Import werden aktuelle Kategorien, Verknüpfungen, Widgets und Einstellungen überschrieben. Fortfahren?',
-    importInvalid: 'Import fehlgeschlagen: keine gültige MyTab-Sicherungsdatei'
+    importConfirm:
+        'Beim Import werden aktuelle Kategorien, Verknüpfungen, Widgets und Einstellungen überschrieben. Fortfahren?',
+    importInvalid: 'Import fehlgeschlagen: keine gültige MyTab-Sicherungsdatei',
 };

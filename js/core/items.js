@@ -28,7 +28,7 @@ const Items = {
     /** @param {Collection} data @returns {Map<string, number>} */
     counts(data) {
         const counts = new Map();
-        for (const {categoryId} of [...data.shortcuts, ...data.widgets]) {
+        for (const { categoryId } of [...data.shortcuts, ...data.widgets]) {
             counts.set(categoryId, (counts.get(categoryId) || 0) + 1);
         }
         return counts;
@@ -44,11 +44,12 @@ const Items = {
         const widgets = data.widgets.filter(inCategory);
         const merged = [
             ...shortcuts.map(s => ({ kind: 'shortcut', item: s })),
-            ...widgets.map(w => ({ kind: 'widget', item: w }))
+            ...widgets.map(w => ({ kind: 'widget', item: w })),
         ];
-        const pinned = entry => entry.kind === 'widget' && entry.item.type === 'note' && entry.item.data.pinned === true;
-        return merged.sort((a, b) =>
-            Number(pinned(b)) - Number(pinned(a)) || (a.item.order ?? 0) - (b.item.order ?? 0)
+        const pinned = entry =>
+            entry.kind === 'widget' && entry.item.type === 'note' && entry.item.data.pinned === true;
+        return merged.sort(
+            (a, b) => Number(pinned(b)) - Number(pinned(a)) || (a.item.order ?? 0) - (b.item.order ?? 0)
         );
     },
 
@@ -58,8 +59,9 @@ const Items = {
     },
 
     conflicts(expected, current, changes) {
-        return Object.keys(changes).filter(key =>
-            current[key] !== expected[key] && current[key] !== changes[key]);
+        return Object.keys(changes).filter(
+            key => current[key] !== expected[key] && current[key] !== changes[key]
+        );
     },
 
     // 只比较表单可编辑的标量，待办列表和天气缓存始终沿用锁内读到的版本。
@@ -82,5 +84,5 @@ const Items = {
         if ('city' in patch && patch.city !== widget.data.city) {
             widget.data = { city: patch.city, last: null, lastFetched: null };
         }
-    }
+    },
 };

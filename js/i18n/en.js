@@ -36,8 +36,10 @@ I18N.dict.en = {
     readDataFailed: 'Could not read your data. The original is preserved. Import a valid backup in Settings.',
     legacyIconsMissing: 'This older backup has no image files. Missing icons will be fetched automatically.',
     close: 'Close',
-    exportMissingIcons: 'Local icons for the following shortcuts are unavailable. Export a backup that uses automatic icons for them? Your current data will stay unchanged.',
-    editConflict: 'Another tab changed the values below. Overwrite them with your changes? Cancel to keep editing your draft.',
+    exportMissingIcons:
+        'Local icons for the following shortcuts are unavailable. Export a backup that uses automatic icons for them? Your current data will stay unchanged.',
+    editConflict:
+        'Another tab changed the values below. Overwrite them with your changes? Cancel to keep editing your draft.',
     exportDataFailed: 'Backup failed. Check your data and uploaded icons.',
     wallpaper: 'Wallpaper',
     customWallpaper: 'Custom Wallpaper',
@@ -147,6 +149,7 @@ I18N.dict.en = {
     backupRestore: 'Backup & Restore',
     exportData: 'Export Data',
     importData: 'Import Data',
-    importConfirm: 'Importing will overwrite your current categories, shortcuts, widgets and settings. Continue?',
-    importInvalid: 'Import failed: not a valid MyTab backup file'
+    importConfirm:
+        'Importing will overwrite your current categories, shortcuts, widgets and settings. Continue?',
+    importInvalid: 'Import failed: not a valid MyTab backup file',
 };

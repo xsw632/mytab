@@ -32,12 +32,17 @@ I18N.dict.fr = {
     landscape12: 'Île',
     landscape13: 'Automne',
     iconBuiltin: 'Intégrée',
-    saveDataFailed: 'Échec de l’enregistrement. Vos données sont conservées. Vérifiez l’espace disponible et réessayez.',
-    readDataFailed: 'Lecture impossible. Vos données sont conservées. Importez une sauvegarde valide dans les paramètres.',
-    legacyIconsMissing: 'Cette ancienne sauvegarde ne contient pas les images. Les icônes manquantes seront récupérées automatiquement.',
+    saveDataFailed:
+        'Échec de l’enregistrement. Vos données sont conservées. Vérifiez l’espace disponible et réessayez.',
+    readDataFailed:
+        'Lecture impossible. Vos données sont conservées. Importez une sauvegarde valide dans les paramètres.',
+    legacyIconsMissing:
+        'Cette ancienne sauvegarde ne contient pas les images. Les icônes manquantes seront récupérées automatiquement.',
     close: 'Fermer',
-    exportMissingIcons: 'Les icônes locales des raccourcis suivants sont indisponibles. Utiliser des icônes automatiques dans la sauvegarde ? Vos données resteront inchangées.',
-    editConflict: 'Un autre onglet a modifié les valeurs ci-dessous. Les remplacer par vos modifications ? Annulez pour garder votre brouillon.',
+    exportMissingIcons:
+        'Les icônes locales des raccourcis suivants sont indisponibles. Utiliser des icônes automatiques dans la sauvegarde ? Vos données resteront inchangées.',
+    editConflict:
+        'Un autre onglet a modifié les valeurs ci-dessous. Les remplacer par vos modifications ? Annulez pour garder votre brouillon.',
     exportDataFailed: 'Échec de la sauvegarde. Vérifiez vos données et les icônes importées.',
     wallpaper: 'Fond d’écran',
     customWallpaper: 'Fond personnalisé',
@@ -147,6 +152,7 @@ I18N.dict.fr = {
     backupRestore: 'Sauvegarde et restauration',
     exportData: 'Exporter les données',
     importData: 'Importer les données',
-    importConfirm: 'L’importation remplacera vos catégories, raccourcis, widgets et paramètres actuels. Continuer ?',
-    importInvalid: 'Échec de l’importation : fichier de sauvegarde MyTab invalide'
+    importConfirm:
+        'L’importation remplacera vos catégories, raccourcis, widgets et paramètres actuels. Continuer ?',
+    importInvalid: 'Échec de l’importation : fichier de sauvegarde MyTab invalide',
 };

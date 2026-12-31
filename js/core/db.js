@@ -37,12 +37,12 @@ const ImageDB = {
                 reject(new Error('Image database open timed out'));
             }, 3000);
 
-            request.onerror = (event) => {
+            request.onerror = event => {
                 clearTimeout(timer);
                 reject(event.target.error);
             };
 
-            request.onupgradeneeded = (event) => {
+            request.onupgradeneeded = event => {
                 Log.debug('[ImageDB] Upgrading database...');
                 const db = event.target.result;
                 if (!db.objectStoreNames.contains(this.storeName)) {
@@ -50,7 +50,7 @@ const ImageDB = {
                 }
             };
 
-            request.onsuccess = (event) => {
+            request.onsuccess = event => {
                 clearTimeout(timer);
                 const db = event.target.result;
                 if (expired) return db.close();
@@ -107,8 +107,11 @@ const ImageDB = {
     async releaseUnused(previousKeys, data) {
         const retained = Storage.localIconKeys(data);
         const unused = [...previousKeys].filter(key => !retained.has(key));
-        await Promise.all(unused.map(key => this.deleteImage(key)
-            .catch(error => console.warn('Failed to release local image', error))));
+        await Promise.all(
+            unused.map(key =>
+                this.deleteImage(key).catch(error => console.warn('Failed to release local image', error))
+            )
+        );
     },
 
     /**
@@ -123,7 +126,7 @@ const ImageDB = {
             const store = transaction.objectStore(this.storeName);
             const request = store.get(key);
 
-            request.onsuccess = (event) => {
+            request.onsuccess = event => {
                 const result = event.target.result;
                 if (result) {
                     Log.debug(`[ImageDB] Found image: ${key}, size: ${result.size}`);
@@ -133,7 +136,7 @@ const ImageDB = {
                     resolve(null);
                 }
             };
-            request.onerror = (e) => {
+            request.onerror = e => {
                 console.error(`[ImageDB] Error fetching ${key}:`, e.target.error);
                 reject(e.target.error);
             };
@@ -183,7 +186,7 @@ const ImageDB = {
         } catch (e) {
             console.warn('Background cache failed:', e);
         }
-    }
+    },
 };
 
 // 挂载到 window 以便其他脚本访问

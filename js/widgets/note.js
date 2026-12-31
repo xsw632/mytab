@@ -6,7 +6,7 @@ const NoteWidget = {
         return {
             title,
             badgeHtml: pinned ? '📌' : '📝',
-            bodyHtml: `<div class="note-content">${content.trim() ? this.renderSimpleMarkdown(content.trim()) : `<span class="note-placeholder">${Dom.escapeHtml(I18N.t('noteClickToEditContent'))}</span>`}</div>`
+            bodyHtml: `<div class="note-content">${content.trim() ? this.renderSimpleMarkdown(content.trim()) : `<span class="note-placeholder">${Dom.escapeHtml(I18N.t('noteClickToEditContent'))}</span>`}</div>`,
         };
     },
 
@@ -17,5 +17,5 @@ const NoteWidget = {
             .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
             .replace(/\*([^*]+)\*/g, '<em>$1</em>')
             .replace(/\n/g, '<br>');
-    }
+    },
 };

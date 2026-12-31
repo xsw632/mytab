@@ -3,10 +3,10 @@
  */
 
 // 界面文案：走 I18N，i18n.js 未加载时用中文兜底
-const popupT = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
+const popupT = (key, fallback) => (window.I18N ? I18N.t(key) : fallback);
 
 document.addEventListener('DOMContentLoaded', async () => {
-    const getEl = (id) => document.getElementById(id);
+    const getEl = id => document.getElementById(id);
     if (globalThis.chrome?.runtime?.getManifest) {
         getEl('extensionVersion').textContent = chrome.runtime.getManifest().version;
     }
@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // 设置默认选中当前分类
-    const currentCategory = data.currentCategory || (categories[0]?.id);
+    const currentCategory = data.currentCategory || categories[0]?.id;
     if (currentCategory) {
         categorySelector.value = currentCategory;
     }
@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     addBtn.addEventListener('click', async () => {
         addBtn.disabled = true;
         try {
-            if (!await addCurrentWebsite(categorySelector.value)) addBtn.disabled = false;
+            if (!(await addCurrentWebsite(categorySelector.value))) addBtn.disabled = false;
         } catch (error) {
             console.error('MyTab save failed', error);
             addBtn.disabled = false;
@@ -136,7 +136,7 @@ async function addCurrentWebsite(categoryId) {
             url,
             icon: 'auto',
             order: Storage.nextOrder(data, categoryId),
-            categoryId
+            categoryId,
         });
     });
     if (!saved) {

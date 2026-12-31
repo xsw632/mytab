@@ -10,7 +10,7 @@ const Categories = {
      * 初始化分类模块
      */
     async init(data) {
-        data = data || await Storage.getAll();
+        data = data || (await Storage.getAll());
         this.categories = data.categories;
         this.currentCategory = data.currentCategory;
 
@@ -25,14 +25,15 @@ const Categories = {
      * 渲染分类列表
      */
     render(counts) {
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const container = getEl('categoryList');
         if (!container) return;
 
-        container.innerHTML = this.categories.map(cat => {
-            const shortcutCount = counts.get(cat.id) || 0;
-            const safeName = Dom.escapeHtml(this.displayName(cat));
-            return `
+        container.innerHTML = this.categories
+            .map(cat => {
+                const shortcutCount = counts.get(cat.id) || 0;
+                const safeName = Dom.escapeHtml(this.displayName(cat));
+                return `
         <div class="category-item ${cat.id === this.currentCategory ? 'active' : ''}"
              data-id="${Dom.escapeHtml(cat.id)}" title="${safeName}"
              role="button" tabindex="0">
@@ -41,7 +42,8 @@ const Categories = {
           <span class="count">${shortcutCount}</span>
         </div>
       `;
-        }).join('');
+            })
+            .join('');
 
         const currentCat = this.categories.find(c => c.id === this.currentCategory);
         const nameEl = getEl('currentCategoryName');
@@ -54,7 +56,7 @@ const Categories = {
      * 绑定事件
      */
     bindEvents() {
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const container = getEl('categoryList');
         const addBtn = getEl('addCategoryBtn');
         const modal = getEl('categoryModal');
@@ -64,7 +66,7 @@ const Categories = {
         let dragOverEl = null;
 
         // 点击分类
-        container?.addEventListener('click', (e) => {
+        container?.addEventListener('click', e => {
             const item = e.target.closest('.category-item');
             if (item) {
                 this.selectCategory(item.dataset.id);
@@ -72,7 +74,7 @@ const Categories = {
         });
 
         // 键盘无障碍：Enter/Space 触发分类切换
-        container?.addEventListener('keydown', (e) => {
+        container?.addEventListener('keydown', e => {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             const item = e.target.closest('.category-item');
             if (!item) return;
@@ -81,7 +83,7 @@ const Categories = {
         });
 
         // 右键分类
-        container?.addEventListener('contextmenu', (e) => {
+        container?.addEventListener('contextmenu', e => {
             const item = e.target.closest('.category-item');
             if (item && !this.categories.find(c => c.id === item.dataset.id)?.isDefault) {
                 e.preventDefault();
@@ -90,7 +92,7 @@ const Categories = {
         });
 
         // 拖拽移动（快捷方式/小组件）到分类 - 使用事件委托
-        container?.addEventListener('dragover', (e) => {
+        container?.addEventListener('dragover', e => {
             const item = e.target.closest('.category-item');
             if (!item) return;
             e.preventDefault();
@@ -102,7 +104,7 @@ const Categories = {
             dragOverEl = item;
         });
 
-        container?.addEventListener('dragleave', (e) => {
+        container?.addEventListener('dragleave', e => {
             if (!container) return;
             const related = e.relatedTarget;
             if (related && container.contains(related)) return;
@@ -112,7 +114,7 @@ const Categories = {
             }
         });
 
-        container?.addEventListener('drop', async (e) => {
+        container?.addEventListener('drop', async e => {
             const item = e.target.closest('.category-item');
             if (!item) return;
             e.preventDefault();
@@ -157,7 +159,7 @@ const Categories = {
         EmojiPicker.bind(modal, getEl('categoryEmojiGrid'), getEl('categoryIcon'));
 
         // 点击遮罩关闭
-        modal?.addEventListener('click', (e) => {
+        modal?.addEventListener('click', e => {
             if (e.target === modal) this.hideModal();
         });
     },
@@ -176,13 +178,13 @@ const Categories = {
      * 显示添加/编辑模态框
      */
     showModal(categoryId = null) {
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const modal = getEl('categoryModal');
         const title = getEl('categoryModalTitle');
         const idInput = getEl('editCategoryId');
         const nameInput = getEl('categoryName');
         const iconInput = getEl('categoryIcon');
-        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
+        const t = (key, fallback) => (window.I18N ? I18N.t(key) : fallback);
 
         if (categoryId) {
             const cat = this.categories.find(c => c.id === categoryId);
@@ -209,7 +211,7 @@ const Categories = {
      */
     hideModal() {
         this.editing = null;
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const modal = getEl('categoryModal');
         Modal.close(modal);
     },
@@ -218,7 +220,7 @@ const Categories = {
      * 保存分类
      */
     async save() {
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const idInput = getEl('editCategoryId');
         const nameInput = getEl('categoryName');
         const iconInput = getEl('categoryIcon');
@@ -239,8 +241,8 @@ const Categories = {
             const saved = idInput.value
                 ? await App.commitEdit('categories', editor, { name, icon })
                 : await App.commit(['categories'], data => {
-                    data.categories.push({ id: Storage.generateId(), name, icon, isDefault: false });
-                });
+                      data.categories.push({ id: Storage.generateId(), name, icon, isDefault: false });
+                  });
             if (saved && this.editing === editor) this.hideModal();
         } finally {
             button.disabled = false;
@@ -261,7 +263,7 @@ const Categories = {
         const cat = this.categories.find(c => c.id === id);
         if (!cat || cat.isDefault) return;
 
-        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
+        const t = (key, fallback) => (window.I18N ? I18N.t(key) : fallback);
         const homeName = t('currentCategoryHome', '首页');
         const msg = window.I18N
             ? I18N.format('confirmDeleteCategory', { name: cat?.name || '', home: homeName })
@@ -279,7 +281,7 @@ const Categories = {
             data.categories = data.categories.filter(c => c.id !== id);
             if (data.currentCategory === id) data.currentCategory = 'home';
         });
-    }
+    },
 };
 
 window.Categories = Categories;

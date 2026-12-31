@@ -43,7 +43,13 @@
 html,
 body {
   height: 100%;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-primary);
@@ -91,7 +97,9 @@ body {
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
-  transition: transform var(--transition-normal), width var(--transition-normal);
+  transition:
+    transform var(--transition-normal),
+    width var(--transition-normal);
   box-shadow: var(--shadow-sm);
   z-index: 100;
 }
@@ -298,7 +306,9 @@ body {
 }
 
 .search-box:focus-within {
-  box-shadow: var(--shadow-xl), 0 0 0 3px var(--primary-light);
+  box-shadow:
+    var(--shadow-xl),
+    0 0 0 3px var(--primary-light);
 }
 
 .search-engine-selector {

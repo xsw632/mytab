@@ -19,8 +19,14 @@ const openTab = async (ctx, url) => {
 
 async function profile(t) {
     const ctx = await chromium.launchPersistentContext('', {
-        headless: true, channel: 'chromium', viewport: { width: 1280, height: 800 },
-        args: ['--disable-extensions-except=' + root, '--load-extension=' + root, '--disable-background-networking']
+        headless: true,
+        channel: 'chromium',
+        viewport: { width: 1280, height: 800 },
+        args: [
+            '--disable-extensions-except=' + root,
+            '--load-extension=' + root,
+            '--disable-background-networking',
+        ],
     });
     const errors = [];
     ctx.on('page', p => p.on('pageerror', error => errors.push(error.message)));
@@ -50,7 +56,11 @@ async function addShortcut(page, name, emoji = false) {
 
 async function importAndReload(page, buffer) {
     const loaded = page.waitForEvent('domcontentloaded');
-    await page.setInputFiles('#importFileInput', { name: 'backup.json', mimeType: 'application/json', buffer });
+    await page.setInputFiles('#importFileInput', {
+        name: 'backup.json',
+        mimeType: 'application/json',
+        buffer,
+    });
     await loaded;
     await ready(page);
 }
@@ -74,9 +84,12 @@ test('首次打开弹窗有首页，通过弹窗添加、选中分类、编辑�
     await pop.goto(new URL('popup.html', page.url()).href);
     await pop.waitForFunction(id => document.querySelector('#categorySelector').value === id, category);
     // 让扩展在后台使用真实的 chrome.tabs.query 读取当前网页。
-    await ctx.route('https://sample.test/', route => route.fulfill({
-        contentType: 'text/html', body: '<title>Sample</title>'
-    }));
+    await ctx.route('https://sample.test/', route =>
+        route.fulfill({
+            contentType: 'text/html',
+            body: '<title>Sample</title>',
+        })
+    );
     const web = await ctx.newPage();
     await web.goto('https://sample.test/');
     await web.bringToFront();
@@ -112,11 +125,67 @@ test('首次打开弹窗有首页，通过弹窗添加、选中分类、编辑�
     assert.equal(saved.shortcuts.at(-1).categoryId, 'home');
 });
 
+test('默认快捷方式和搜索图标可解码，页面从扩展加载本地字体', async t => {
+    const { page } = await profile(t);
+    const result = await page.evaluate(async () => {
+        const shortcuts = [...document.querySelectorAll('a.shortcut-card .shortcut-icon img')];
+        const urls = new Set([
+            ...shortcuts.map(img => img.src),
+            ...Object.values(Settings.searchEngines).map(
+                engine => new URL(engine.icon, document.baseURI).href
+            ),
+        ]);
+        for (const url of urls) {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+        }
+        const fonts = await document.fonts.load('400 16px Inter', 'MyTab');
+        return { shortcuts: shortcuts.length, urls: [...urls], fonts: fonts.length };
+    });
+    assert.equal(result.shortcuts, 6);
+    assert.ok(result.fonts > 0);
+    for (const url of result.urls) assert.ok(url.startsWith(new URL('images/builtin/', page.url()).href));
+});
+
+test('分类和快捷方式的表情选择互不干扰，跨分类拖动后计数和图标持久化', async t => {
+    const { page } = await profile(t);
+    await page.click('#addCategoryBtn');
+    await page.fill('#categoryName', 'Pets');
+    await page.click('#categoryEmojiPicker [data-cat=nature]');
+    await page.click('#categoryEmojiGrid .emoji-item:first-child');
+    assert.equal(await page.inputValue('#categoryIcon'), '🐶');
+    await page.click('#saveCategory');
+    const category = page.locator('.category-item[title=Pets]');
+    await category.waitFor();
+    await page.click('#addShortcutBtn');
+    await page.fill('#shortcutName', 'Watch');
+    await page.click('.icon-option[data-type=emoji]');
+    assert.equal(await page.getAttribute('#emojiPicker .emoji-cat-btn.active', 'data-cat'), 'common');
+    await page.click('#emojiPicker [data-cat=objects]');
+    await page.click('#emojiGrid .emoji-item:first-child');
+    assert.equal(await page.inputValue('#shortcutIcon'), '⌚');
+    await page.fill('#shortcutUrl', 'https://watch.test');
+    await page.click('#saveShortcut');
+    const card = page.locator('a.shortcut-card[title=Watch]');
+    await card.dragTo(category);
+    await card.waitFor({ state: 'detached' });
+    assert.equal(await category.locator('.count').innerText(), '1');
+    assert.equal(await page.innerText('.category-item[data-id=home] .count'), '6');
+    await page.reload();
+    await ready(page);
+    assert.equal(await category.locator('.icon').innerText(), '🐶');
+    await category.click();
+    assert.equal(await card.locator('.emoji').innerText(), '⌚');
+});
+
 test('延迟图标不会覆盖另一页的快捷方式，同时新增和修改设置也能合并', async t => {
     const { ctx, page } = await profile(t);
     await page.evaluate(() => {
         const fetchImage = window.fetch;
-        const wait = new Promise(resolve => { window.resumeIcon = resolve; });
+        const wait = new Promise(resolve => {
+            window.resumeIcon = resolve;
+        });
         window.requests = 0;
         window.fetch = async (url, options) => {
             if (url === 'https://slow.test/favicon.ico') {
@@ -135,15 +204,26 @@ test('延迟图标不会覆盖另一页的快捷方式，同时新增和修改�
     await other.waitForSelector('a[title=slow] img[data-cached=true]');
     assert.equal(await page.evaluate(() => window.requests), 1);
     await addShortcut(other, 'added', true);
-    await page.evaluate(() => { window.resumeIcon(); return window.iconResult; });
+    await page.evaluate(() => {
+        window.resumeIcon();
+        return window.iconResult;
+    });
     await other.reload();
     await ready(other);
     assert.equal((await read(other)).shortcuts.length, 8);
     await Promise.all([addShortcut(other, 'second', true), addShortcut(page, 'first', true)]);
-    await Promise.all([page.evaluate(() => Settings.change({ showSeconds: true })),
-        other.evaluate(() => Settings.change({ searchEngine: 'bing' }))]);
+    await Promise.all([
+        page.evaluate(() => Settings.change({ showSeconds: true })),
+        other.evaluate(() => Settings.change({ searchEngine: 'bing' })),
+    ]);
     const data = await read(page);
-    assert.deepEqual(data.shortcuts.slice(6).map(s => s.name).sort(), ['added', 'first', 'second', 'slow']);
+    assert.deepEqual(
+        data.shortcuts
+            .slice(6)
+            .map(s => s.name)
+            .sort(),
+        ['added', 'first', 'second', 'slow']
+    );
     assert.equal(data.settings.showSeconds, true);
     assert.equal(data.settings.searchEngine, 'bing');
     await other.waitForSelector('a[title=first]');
@@ -152,7 +232,10 @@ test('延迟图标不会覆盖另一页的快捷方式，同时新增和修改�
 test('损坏备份和超额写入均保留原数据，损坏的现有配置可以从旧版备份恢复', async t => {
     const { page } = await profile(t);
     const dialogs = [];
-    page.on('dialog', async d => { dialogs.push(d.type()); await d.accept(); });
+    page.on('dialog', async d => {
+        dialogs.push(d.type());
+        await d.accept();
+    });
     const saved = await page.evaluate(async () => {
         const note = { type: 'note', id: 'before', data: { content: 'original' }, categoryId: 'home' };
         await App.commit(['widgets'], data => data.widgets.push(note));
@@ -163,17 +246,24 @@ test('损坏备份和超额写入均保留原数据，损坏的现有配置可�
     assert.equal(saved, false);
     const data = await read(page);
     assert.equal(data.widgets[0].data.content, 'original');
-    assert.deepEqual(await page.evaluate(async () => {
-        const data = await Storage.getAll();
-        return [{ version: 9, data }, ...[
-            { categories: [null] }, { categories: [] }, { currentCategory: 'unknown' },
-            { widgets: [{ ...data.widgets[0], type: 'todo', data: { items: [null] } }] },
-            { shortcuts: [data.shortcuts[0], data.shortcuts[0]] },
-            { shortcuts: [{ ...data.shortcuts[0], categoryId: 'missing' }] },
-            { settings: { language: 123 } }
-        ].map(patch => ({ version: 1, data: { ...data, ...patch } }))]
-            .filter(backup => Settings.isValidBackup(backup));
-    }), []);
+    assert.deepEqual(
+        await page.evaluate(async () => {
+            const data = await Storage.getAll();
+            return [
+                { version: 9, data },
+                ...[
+                    { categories: [null] },
+                    { categories: [] },
+                    { currentCategory: 'unknown' },
+                    { widgets: [{ ...data.widgets[0], type: 'todo', data: { items: [null] } }] },
+                    { shortcuts: [data.shortcuts[0], data.shortcuts[0]] },
+                    { shortcuts: [{ ...data.shortcuts[0], categoryId: 'missing' }] },
+                    { settings: { language: 123 } },
+                ].map(patch => ({ version: 1, data: { ...data, ...patch } })),
+            ].filter(backup => Settings.isValidBackup(backup));
+        }),
+        []
+    );
     await page.evaluate(async () => {
         const data = await Storage.getAll();
         const restore = backup => Settings.importData(new File([JSON.stringify(backup)], 'backup.json'));
@@ -190,7 +280,10 @@ test('损坏备份和超额写入均保留原数据，损坏的现有配置可�
     await ready(page);
     await page.click('#settingsBtn');
     await page.waitForSelector('#settingsModal.show');
-    assert.deepEqual(await page.evaluate(async () => (await chrome.storage.local.get('categories')).categories), [null]);
+    assert.deepEqual(
+        await page.evaluate(async () => (await chrome.storage.local.get('categories')).categories),
+        [null]
+    );
     await importAndReload(page, Buffer.from(JSON.stringify({ version: 1, data })));
     assert.deepEqual(await read(page), data);
     data.shortcuts[0].icon = 'local-not-on-this-device';
@@ -217,7 +310,10 @@ test('本地上传图标可跨浏览器配置迁移，超额导入不会残留�
     assert.equal(Object.keys(backup.localIcons).length, 1);
     const { page: fresh } = await profile(t);
     const dialogs = [];
-    fresh.on('dialog', async d => { dialogs.push(d.type()); await d.accept(); });
+    fresh.on('dialog', async d => {
+        dialogs.push(d.type());
+        await d.accept();
+    });
     await importAndReload(fresh, buffer);
     await fresh.waitForSelector('a[title=Local] img[data-cached=true]');
     const restored = await fresh.evaluate(async () => {
@@ -226,14 +322,22 @@ test('本地上传图标可跨浏览器配置迁移，超额导入不会残留�
     });
     assert.deepEqual(Buffer.from(restored), png);
     const before = await read(fresh);
-    const keys = () => fresh.evaluate(() => new Promise(resolve => {
-        const query = ImageDB.db.transaction('images').objectStore('images').getAllKeys();
-        query.onsuccess = () => resolve(query.result);
-    }));
+    const keys = () =>
+        fresh.evaluate(
+            () =>
+                new Promise(resolve => {
+                    const query = ImageDB.db.transaction('images').objectStore('images').getAllKeys();
+                    query.onsuccess = () => resolve(query.result);
+                })
+        );
     const originalKeys = await keys();
     await fresh.evaluate(async backup => {
-        backup.data.widgets.push({ type: 'note', id: 'large', categoryId: 'home',
-            data: { content: 'x'.repeat(chrome.storage.local.QUOTA_BYTES) } });
+        backup.data.widgets.push({
+            type: 'note',
+            id: 'large',
+            categoryId: 'home',
+            data: { content: 'x'.repeat(chrome.storage.local.QUOTA_BYTES) },
+        });
         await Settings.importData(new File([JSON.stringify(backup)], 'too-large.json'));
     }, backup);
     assert.deepEqual(dialogs, ['confirm', 'confirm', 'alert']);
@@ -246,10 +350,14 @@ test('壁纸从无背景直接应用，搜索设置与八种语言的壁纸文�
     await page.click('#settingsBtn');
     await page.fill('#customWallpaperUrl', 'https://wallpaper.test/image.png');
     await page.click('#applyCustomWallpaper');
-    await page.waitForFunction(() => document.querySelector('#wallpaper').style.backgroundImage.startsWith('url('));
+    await page.waitForFunction(() =>
+        document.querySelector('#wallpaper').style.backgroundImage.startsWith('url(')
+    );
     await page.reload();
     await ready(page);
-    await page.waitForFunction(() => document.querySelector('#wallpaper').style.backgroundImage.startsWith('url('));
+    await page.waitForFunction(() =>
+        document.querySelector('#wallpaper').style.backgroundImage.startsWith('url(')
+    );
     await page.click('#searchEngineSelector');
     await page.click('.search-engine-option[data-engine=bing]');
     await page.click('#settingsBtn');
@@ -261,7 +369,10 @@ test('壁纸从无背景直接应用，搜索设置与八种语言的壁纸文�
             const option = id => document.querySelector('.wallpaper-option[data-id="' + id + '"]');
             return [option('none').textContent.trim(), option('gradient2').title, option('landscape1').title];
         });
-        assert.equal(labels.some(text => !text || /landscape|gradientName|popupWallpaper/.test(text)), false);
+        assert.equal(
+            labels.some(text => !text || /landscape|gradientName|popupWallpaper/.test(text)),
+            false
+        );
         if (lang === 'en') assert.deepEqual(labels, ['None', 'Gradient 2', 'Mountains']);
         if (lang === 'zh_CN') assert.deepEqual(labels, ['无背景', '渐变2', '山脉']);
     }
@@ -282,14 +393,27 @@ test('切换图标模式清除旧值，首次加载图标按卡片顺序并保�
     const result = await page.evaluate(async () => {
         const pending = [];
         const original = window.fetch;
-        window.fetch = url => { pending.push(new URL(url).hostname); return new Promise(() => {}); };
+        window.fetch = url => {
+            pending.push(new URL(url).hostname);
+            return new Promise(() => {});
+        };
         Shortcuts.shortcuts = [...'abcdef'].map((id, i) => ({
-            id, name: id, url: 'https://' + id + '.test', categoryId: 'home', icon: 'auto', order: 5 - i
+            id,
+            name: id,
+            url: 'https://' + id + '.test',
+            categoryId: 'home',
+            icon: 'auto',
+            order: 5 - i,
         }));
-        Shortcuts.widgets = [{ type: 'note', id: 'p', data: { content: '', pinned: true }, categoryId: 'home', order: 8 }];
+        Shortcuts.widgets = [
+            { type: 'note', id: 'p', data: { content: '', pinned: true }, categoryId: 'home', order: 8 },
+        ];
         await Shortcuts.render();
         window.fetch = original;
-        return [pending, [...document.querySelectorAll('#shortcutsGrid [data-kind]')].map(card => card.dataset.id)];
+        return [
+            pending,
+            [...document.querySelectorAll('#shortcutsGrid [data-kind]')].map(card => card.dataset.id),
+        ];
     });
     assert.deepEqual(result, [['f.test', 'e.test', 'd.test'], [...'pfedcba']]);
 });
@@ -321,8 +445,13 @@ test('待办第 5 项以后可操作，点击文字只勾选，局部更新保�
     await page.waitForSelector('.widget-card');
     const initial = await read(page);
     assert.equal(initial.widgets[0].order, 6);
-    assert.deepEqual(initial.shortcuts.map(s => s.order), [0, 1, 2, 3, 4, 5]);
-    await page.evaluate(() => { window.firstIcon = document.querySelector('.shortcut-icon img'); });
+    assert.deepEqual(
+        initial.shortcuts.map(s => s.order),
+        [0, 1, 2, 3, 4, 5]
+    );
+    await page.evaluate(() => {
+        window.firstIcon = document.querySelector('.shortcut-icon img');
+    });
     for (let i = 1; i <= 8; i++) {
         await page.click('.widget-todo-add[data-scope=today]');
         await page.fill('.todo-inline-input', 'Task ' + i);
@@ -345,7 +474,13 @@ test('不同窗口宽度下 5 周和 6 周的日历完整显示，搜索区没�
     await page.evaluate(() => {
         document.body.classList.add('preload');
         Shortcuts.widgets = ['4', '8'].map(size => ({
-            type: 'calendar', id: size, size, title: 'Calendar', data: {}, categoryId: 'home', order: 7
+            type: 'calendar',
+            id: size,
+            size,
+            title: 'Calendar',
+            data: {},
+            categoryId: 'home',
+            order: 7,
         }));
         Shortcuts.shortcuts[0].name = 'Long two line card title';
     });
@@ -376,7 +511,8 @@ test('天气响应乱序时只保存当前城市的结果，每个城市请求�
     const { page } = await profile(t);
     await page.evaluate(() => {
         window.requests = [];
-        Shortcuts.fetchWeatherByCity = city => new Promise(resolve => window.requests.push({ city, resolve }));
+        Shortcuts.fetchWeatherByCity = city =>
+            new Promise(resolve => window.requests.push({ city, resolve }));
     });
     await page.click('#addShortcutBtn');
     await page.click('#addTabWidget');
@@ -387,10 +523,17 @@ test('天气响应乱序时只保存当前城市的结果，每个城市请求�
     await page.fill('#widgetWeatherCity', 'Shanghai');
     await page.click('#saveShortcut');
     await page.waitForFunction(() => window.requests.some(item => item.city === 'Shanghai'));
-    assert.deepEqual(await page.evaluate(() => window.requests.map(req => req.city)), ['Beijing', 'Shanghai']);
-    const respond = (index, temp) => page.evaluate(([i, temp]) => {
-        window.requests[i].resolve({ fetchedAt: Date.now(), last: { temp } });
-    }, [index, temp]);
+    assert.deepEqual(await page.evaluate(() => window.requests.map(req => req.city)), [
+        'Beijing',
+        'Shanghai',
+    ]);
+    const respond = (index, temp) =>
+        page.evaluate(
+            ([i, temp]) => {
+                window.requests[i].resolve({ fetchedAt: Date.now(), last: { temp } });
+            },
+            [index, temp]
+        );
     await respond(1, 25);
     await page.waitForSelector('.wx-temp');
     await respond(0, 5);
@@ -435,9 +578,17 @@ async function saveItem(page) {
 
 test('两页编辑同一便签时按字段合并，冲突可保留草稿或确认覆盖', async t => {
     const { ctx, page } = await profile(t);
-    await page.evaluate(() => App.commit(['widgets'], data => data.widgets.push({
-        id: 'note', categoryId: 'home', type: 'note', title: '原题', data: { content: '初稿' }
-    })));
+    await page.evaluate(() =>
+        App.commit(['widgets'], data =>
+            data.widgets.push({
+                id: 'note',
+                categoryId: 'home',
+                type: 'note',
+                title: '原题',
+                data: { content: '初稿' },
+            })
+        )
+    );
     const other = await openTab(ctx, page.url());
     const editBoth = () => Promise.all([page, other].map(p => p.click('.widget-card')));
     await editBoth();
@@ -484,9 +635,15 @@ test('两页编辑同一便签时按字段合并，冲突可保留草稿或确�
 
 test('两页编辑快捷方式与分类时只提交改动的字段', async t => {
     const { ctx, page } = await profile(t);
-    await page.evaluate(() => App.commit(['categories'], data => data.categories.push({
-        id: 'work', name: 'Work', icon: 'W'
-    })));
+    await page.evaluate(() =>
+        App.commit(['categories'], data =>
+            data.categories.push({
+                id: 'work',
+                name: 'Work',
+                icon: 'W',
+            })
+        )
+    );
     const other = await openTab(ctx, page.url());
     for (const p of [page, other]) await p.evaluate(() => Shortcuts.edit('2'));
     await page.fill('#shortcutUrl', 'https://example.test/');
@@ -542,12 +699,18 @@ test('图片库打开失败后首页可用，恢复后可重试读取本地图�
     await page.evaluate(async () => {
         const icon = await (await fetch('images/icon48.png')).blob();
         await ImageDB.saveImage('local-keep', icon);
-        await App.commit(['shortcuts'], data => { data.shortcuts[0].icon = 'local-keep'; });
+        await App.commit(['shortcuts'], data => {
+            data.shortcuts[0].icon = 'local-keep';
+        });
     });
     await page.addInitScript(() => {
         const open = indexedDB.open.bind(indexedDB);
-        indexedDB.open = () => { throw new DOMException('Unavailable', 'InvalidStateError'); };
-        window.restoreDatabase = () => { indexedDB.open = open; };
+        indexedDB.open = () => {
+            throw new DOMException('Unavailable', 'InvalidStateError');
+        };
+        window.restoreDatabase = () => {
+            indexedDB.open = open;
+        };
     });
     await page.reload();
     await ready(page);
@@ -557,18 +720,23 @@ test('图片库打开失败后首页可用，恢复后可重试读取本地图�
     await page.click('#settingsBtn');
     await page.waitForSelector('#settingsModal.show #importDataBtn');
     await page.keyboard.press('Escape');
-    await page.evaluate(() => { window.restoreDatabase(); return Shortcuts.render(); });
+    await page.evaluate(() => {
+        window.restoreDatabase();
+        return Shortcuts.render();
+    });
     await page.waitForSelector('#icon-1 img[data-cached=true]');
     assert.equal(await page.evaluate(() => Shortcuts.shortcuts[0].icon), 'local-keep');
 });
 
 test('图片库一直在打开时仍能搜索和切换分类，迟到的图片不能污染新视图', async t => {
     const { page } = await profile(t);
-    await page.evaluate(() => App.commit(['shortcuts', 'categories'], data => {
-        data.categories.push({ id: 'work', name: 'Work', icon: 'W' });
-        data.shortcuts[0].icon = 'local-slow';
-        data.shortcuts[1].categoryId = 'work';
-    }));
+    await page.evaluate(() =>
+        App.commit(['shortcuts', 'categories'], data => {
+            data.categories.push({ id: 'work', name: 'Work', icon: 'W' });
+            data.shortcuts[0].icon = 'local-slow';
+            data.shortcuts[1].categoryId = 'work';
+        })
+    );
     await page.addInitScript(() => {
         const open = indexedDB.open.bind(indexedDB);
         indexedDB.open = (...args) => {
@@ -583,12 +751,19 @@ test('图片库一直在打开时仍能搜索和切换分类，迟到的图片�
     });
     await page.reload();
     await page.waitForSelector('body:not(.preload) #addShortcutBtn', { timeout: 1500 });
-    await page.evaluate(() => { App.doSearch = () => { window.searched = true; }; });
+    await page.evaluate(() => {
+        App.doSearch = () => {
+            window.searched = true;
+        };
+    });
     await page.press('#searchInput', 'Enter');
     assert.equal(await page.evaluate(() => window.searched), true);
     await page.click('.category-item[title=Work]');
     await page.waitForSelector('.category-item.active[title=Work]');
-    await page.evaluate(() => { window.resumeDatabase(); return ImageDB.init(); });
+    await page.evaluate(() => {
+        window.resumeDatabase();
+        return ImageDB.init();
+    });
     assert.equal(await page.locator('a.shortcut-card').count(), 1);
     assert.equal(await page.getAttribute('a.shortcut-card', 'title'), 'GitHub');
 });
@@ -624,13 +799,14 @@ test('缺少本地图标时可取消或导出可恢复的备份，原数据和�
 
 test('删除、编辑和导入只回收最后一个引用已消失的图标，保留暂存图片', async t => {
     const { page } = await profile(t);
-    const keys = () => page.evaluate(async () => {
-        await ImageDB.init();
-        return new Promise(resolve => {
-            const query = ImageDB.db.transaction('images').objectStore('images').getAllKeys();
-            query.onsuccess = () => resolve(query.result);
+    const keys = () =>
+        page.evaluate(async () => {
+            await ImageDB.init();
+            return new Promise(resolve => {
+                const query = ImageDB.db.transaction('images').objectStore('images').getAllKeys();
+                query.onsuccess = () => resolve(query.result);
+            });
         });
-    });
     await page.evaluate(async () => {
         const png = await (await fetch('images/icon48.png')).blob();
         for (const key of ['local-shared', 'local-old', 'local-staged', 'local-delete']) {
@@ -654,22 +830,36 @@ test('删除、编辑和导入只回收最后一个引用已消失的图标，�
     const data = await read(page);
     data.shortcuts = [];
     await importAndReload(page, Buffer.from(JSON.stringify({ version: 1, data })));
-    assert.deepEqual((await keys()).filter(key => key.startsWith('local-')), ['local-staged']);
+    assert.deepEqual(
+        (await keys()).filter(key => key.startsWith('local-')),
+        ['local-staged']
+    );
 });
 
 test('跨月时只更新日历，恢复可见时校准日期、天气和时钟', async t => {
     const { page } = await profile(t);
     const start = new Date(2026, 0, 31, 23, 59, 45);
     await page.clock.install({ time: start });
-    await page.evaluate(timestamp => App.commit(['widgets'], data => {
-        data.widgets = [
-            { id: 'calendar', categoryId: 'home', type: 'calendar', data: {} },
-            { id: 'weather', categoryId: 'home', type: 'weather', data: {
-                city: 'Shanghai', last: { temp: 8 }, lastFetched: timestamp - 5 * 60 * 1000
-            } },
-            { id: 'todo', categoryId: 'home', type: 'todo', data: { items: [] } }
-        ];
-    }), start.getTime());
+    await page.evaluate(
+        timestamp =>
+            App.commit(['widgets'], data => {
+                data.widgets = [
+                    { id: 'calendar', categoryId: 'home', type: 'calendar', data: {} },
+                    {
+                        id: 'weather',
+                        categoryId: 'home',
+                        type: 'weather',
+                        data: {
+                            city: 'Shanghai',
+                            last: { temp: 8 },
+                            lastFetched: timestamp - 5 * 60 * 1000,
+                        },
+                    },
+                    { id: 'todo', categoryId: 'home', type: 'todo', data: { items: [] } },
+                ];
+            }),
+        start.getTime()
+    );
     await page.reload();
     await ready(page);
     assert.equal(await page.textContent('.cal-cell.today'), '31');
@@ -691,10 +881,11 @@ test('跨月时只更新日历，恢复可见时校准日期、天气和时钟',
     assert.equal(await page.evaluate(() => window.calendarBefore.isConnected), false);
     assert.equal(await page.evaluate(() => window.weatherCalls), 0);
 
-    const setHidden = hidden => page.evaluate(value => {
-        Object.defineProperty(document, 'hidden', { configurable: true, value });
-        document.dispatchEvent(new Event('visibilitychange'));
-    }, hidden);
+    const setHidden = hidden =>
+        page.evaluate(value => {
+            Object.defineProperty(document, 'hidden', { configurable: true, value });
+            document.dispatchEvent(new Event('visibilitychange'));
+        }, hidden);
     await setHidden(true);
     await page.clock.fastForward(24 * 3600 * 1000);
     assert.equal(await page.evaluate(() => window.weatherCalls), 0);
@@ -713,16 +904,32 @@ test('跨月时只更新日历，恢复可见时校准日期、天气和时钟',
 
 test('删除分类按原有混合顺序移回首页，置顶和首页原顺序在刷新后保留', async t => {
     const { page } = await profile(t);
-    await page.evaluate(() => App.commit(['categories', 'shortcuts', 'widgets'], data => {
-        data.categories.push({ id: 'work', name: 'Work', icon: 'W' });
-        data.shortcuts.push({ id: 's', name: 'S', url: 'https://s.test', categoryId: 'work', icon: 'S', order: 1 });
-        data.widgets = [
-            { id: 'bottom', type: 'calendar', data: {}, categoryId: 'work', order: 2 },
-            { id: 'first', type: 'todo', data: { items: [] }, categoryId: 'work', order: 0 },
-            { id: 'pin', type: 'note', data: { content: '置顶', pinned: true }, categoryId: 'work', order: 3 }
-        ];
-    }));
-    const order = () => page.locator('#shortcutsGrid [data-kind]').evaluateAll(cards => cards.map(c => c.dataset.id));
+    await page.evaluate(() =>
+        App.commit(['categories', 'shortcuts', 'widgets'], data => {
+            data.categories.push({ id: 'work', name: 'Work', icon: 'W' });
+            data.shortcuts.push({
+                id: 's',
+                name: 'S',
+                url: 'https://s.test',
+                categoryId: 'work',
+                icon: 'S',
+                order: 1,
+            });
+            data.widgets = [
+                { id: 'bottom', type: 'calendar', data: {}, categoryId: 'work', order: 2 },
+                { id: 'first', type: 'todo', data: { items: [] }, categoryId: 'work', order: 0 },
+                {
+                    id: 'pin',
+                    type: 'note',
+                    data: { content: '置顶', pinned: true },
+                    categoryId: 'work',
+                    order: 3,
+                },
+            ];
+        })
+    );
+    const order = () =>
+        page.locator('#shortcutsGrid [data-kind]').evaluateAll(cards => cards.map(c => c.dataset.id));
     await page.click('.category-item[data-id=work]');
     await page.waitForSelector('a[title=S]');
     assert.deepEqual(await order(), ['pin', 'first', 's', 'bottom']);
@@ -735,21 +942,31 @@ test('删除分类按原有混合顺序移回首页，置顶和首页原顺序�
 
 test('默认首页和未打开设置时切换语言均无外部资源请求，打开设置才加载壁纸预览', async t => {
     const { ctx, page } = await profile(t);
-    const resources = () => page.evaluate(() => performance.getEntriesByType('resource')
-        .map(entry => entry.name).filter(url => /^https?:/.test(url)));
+    const resources = () =>
+        page.evaluate(() =>
+            performance
+                .getEntriesByType('resource')
+                .map(entry => entry.name)
+                .filter(url => /^https?:/.test(url))
+        );
     await page.waitForLoadState('networkidle');
     assert.deepEqual(await resources(), []);
     await page.evaluate(() => Settings.change({ language: 'en', searchEngine: 'bing' }));
-    await page.evaluate(() => Promise.all([...document.querySelectorAll('.search-section img')].map(img => img.decode())));
+    await page.evaluate(() =>
+        Promise.all([...document.querySelectorAll('.search-section img')].map(img => img.decode()))
+    );
     assert.equal(await page.locator('#wallpaperGrid > *').count(), 0);
     assert.deepEqual(await resources(), []);
     assert.equal(await page.getAttribute('#searchEngineIcon', 'alt'), 'Bing');
     const thumbnails = [];
     ctx.on('request', req => {
-        if (req.url().includes('images.unsplash.com/') && req.url().includes('w=300')) thumbnails.push(req.url());
+        if (req.url().includes('images.unsplash.com/') && req.url().includes('w=300'))
+            thumbnails.push(req.url());
     });
     await page.click('#settingsBtn');
-    await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.includes('w=300')));
+    await page.waitForFunction(() =>
+        performance.getEntriesByType('resource').some(r => r.name.includes('w=300'))
+    );
     await page.waitForLoadState('networkidle');
     const count = thumbnails.length;
     assert.ok(count > 0);
@@ -795,15 +1012,21 @@ test('输入法选词时回车不搜索，确认后只搜索一次，默认浅�
     const { page } = await profile(t);
     await page.evaluate(() => {
         window.searches = 0;
-        App.doSearch = () => { window.searches++; };
+        App.doSearch = () => {
+            window.searches++;
+        };
     });
     await page.fill('#searchInput', '输入法');
     await page.dispatchEvent('#searchInput', 'keydown', { key: 'Enter', isComposing: true });
     assert.equal(await page.evaluate(() => window.searches), 0);
     await page.press('#searchInput', 'Enter');
     assert.equal(await page.evaluate(() => window.searches), 1);
-    const colors = () => page.evaluate(() => ['a .shortcut-name', '#addShortcutBtn .shortcut-name']
-        .map(selector => getComputedStyle(document.querySelector(selector)).color));
+    const colors = () =>
+        page.evaluate(() =>
+            ['a .shortcut-name', '#addShortcutBtn .shortcut-name'].map(
+                selector => getComputedStyle(document.querySelector(selector)).color
+            )
+        );
     const plain = await colors();
     assert.ok(plain.every(color => color !== 'rgb(255, 255, 255)'));
     await page.evaluate(() => Settings.change({ wallpaper: 'gradient1' }));
@@ -815,11 +1038,19 @@ test('输入法选词时回车不搜索，确认后只搜索一次，默认浅�
 test('本地文件不请求网络图标，自动图标不会把多段域名截成公共后缀', async t => {
     const { ctx, page } = await profile(t);
     const requests = [];
-    ctx.on('request', req => { if (/^https?:/.test(req.url())) requests.push(req.url()); });
+    ctx.on('request', req => {
+        if (/^https?:/.test(req.url())) requests.push(req.url());
+    });
     await page.evaluate(async () => {
-        await App.commit(['shortcuts'], data => data.shortcuts.push({
-            id: 'file', name: 'Document', icon: 'auto', categoryId: 'home', url: 'file:///C:/test/document.html'
-        }));
+        await App.commit(['shortcuts'], data =>
+            data.shortcuts.push({
+                id: 'file',
+                name: 'Document',
+                icon: 'auto',
+                categoryId: 'home',
+                url: 'file:///C:/test/document.html',
+            })
+        );
         await Shortcuts.updateIconCandidates('file:///C:/test/document.html');
     });
     await page.reload();
@@ -828,7 +1059,8 @@ test('本地文件不请求网络图标，自动图标不会把多段域名截�
     assert.deepEqual(requests, []);
     assert.equal(await page.textContent('#icon-file .emoji'), 'D');
     const urls = await page.evaluate(() => {
-        const candidates = host => Shortcuts.getIconFallbackUrls(Shortcuts.getIconCacheKey({ url: 'https://' + host }));
+        const candidates = host =>
+            Shortcuts.getIconFallbackUrls(Shortcuts.getIconCacheKey({ url: 'https://' + host }));
         return [candidates('example.co.uk'), candidates('www.example.com.cn')];
     });
     assert.ok(urls[0].includes('https://example.co.uk/favicon.ico'));
@@ -841,7 +1073,10 @@ test('本地图标保存期间打开另一条快捷方式，迟到的上传只�
     await page.evaluate(() => {
         const save = ImageDB.saveImage.bind(ImageDB);
         ImageDB.saveImage = async (key, blob) => {
-            if (key.startsWith('local-')) await new Promise(resolve => { window.resumeUpload = resolve; });
+            if (key.startsWith('local-'))
+                await new Promise(resolve => {
+                    window.resumeUpload = resolve;
+                });
             return save(key, blob);
         };
         Shortcuts.edit('1');

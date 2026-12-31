@@ -21,13 +21,8 @@
     },
     "default_title": "__MSG_actionTitle__"
   },
-  "permissions": [
-    "storage",
-    "activeTab"
-  ],
-  "host_permissions": [
-    "https://*/*"
-  ],
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://*/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' blob: data: https:;"
   }

@@ -1,35 +1,72 @@
-/**
- * ESLint 最小配置（PLAN.md 批次 4.1）
- * 只开基础正确性规则；各模块是通过 newtab.html 底部 script 标签
- * 顺序加载的全局对象字面量，无打包器，故 sourceType 为 script
- * 并把项目模块声明为共享全局。
- */
+const js = require('@eslint/js');
 const globals = require('globals');
+
+// 扩展以普通脚本顺序加载。仅下列顶层对象由其他文件使用。
 const sharedModules = [
-    'App', 'Backup', 'CalendarWidget', 'Categories', 'Dom', 'EmojiPicker', 'GridDrag', 'I18N',
-    'IconPicker', 'IconService', 'IconView', 'ImageDB', 'ItemEditor', 'Items', 'Log', 'Modal',
-    'NoteWidget', 'Settings', 'Shortcuts', 'Storage', 'TodoWidget', 'WeatherService', 'WeatherWidget', 'WidgetCards'
+    'App',
+    'Backup',
+    'CalendarWidget',
+    'Categories',
+    'Dom',
+    'EmojiPicker',
+    'GridDrag',
+    'I18N',
+    'IconPicker',
+    'IconService',
+    'IconView',
+    'ImageDB',
+    'ItemEditor',
+    'Items',
+    'Log',
+    'Modal',
+    'NoteWidget',
+    'Settings',
+    'Shortcuts',
+    'Storage',
+    'TodoWidget',
+    'WeatherService',
+    'WeatherWidget',
+    'WidgetCards',
 ];
+const extensionGlobals = {
+    ...globals.browser,
+    ...globals.webextensions,
+    ...Object.fromEntries(sharedModules.map(name => [name, 'readonly'])),
+};
 
 module.exports = [
+    js.configs.recommended,
+    {
+        files: ['**/*.{js,mjs,cjs}'],
+        rules: {
+            'no-empty': ['error', { allowEmptyCatch: true }],
+            'no-unused-vars': ['error', { caughtErrors: 'none' }],
+            'no-cond-assign': ['error', 'always'],
+        },
+    },
     {
         files: ['js/**/*.js'],
-        languageOptions: {
-            ecmaVersion: 'latest',
-            sourceType: 'script',
-            globals: {
-                ...globals.browser,
-                ...globals.webextensions,
-                ...Object.fromEntries(sharedModules.map(name => [name, 'readonly']))
-            }
-        },
+        languageOptions: { sourceType: 'script', globals: extensionGlobals },
         rules: {
-            'no-undef': 'error',
-            'no-unused-vars': ['warn', {
-                args: 'none',
-                caughtErrors: 'none',
-                varsIgnorePattern: '^(' + sharedModules.join('|') + ')$'
-            }]
-        }
-    }
+            // 允许在各自文件中定义上面的共享对象，仍检查同一脚本内的重复定义。
+            'no-redeclare': ['error', { builtinGlobals: false }],
+            'no-unused-vars': [
+                'error',
+                { caughtErrors: 'none', varsIgnorePattern: '^(' + sharedModules.join('|') + ')$' },
+            ],
+        },
+    },
+    {
+        files: ['eslint.config.js', 'tests/**/*.cjs'],
+        languageOptions: { sourceType: 'commonjs', globals: globals.node },
+    },
+    {
+        files: ['scripts/**/*.mjs'],
+        languageOptions: { sourceType: 'module', globals: globals.nodeBuiltin },
+    },
+    {
+        // Playwright 传入 evaluate 的回调在扩展页内运行。
+        files: ['tests/regression.test.cjs', 'scripts/check-package.mjs'],
+        languageOptions: { globals: extensionGlobals },
+    },
 ];

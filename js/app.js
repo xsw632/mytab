@@ -8,8 +8,10 @@ function sameData(left, right) {
     if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
     if (Array.isArray(left) !== Array.isArray(right)) return false;
     const keys = Object.keys(left);
-    return keys.length === Object.keys(right).length
-        && keys.every(key => Object.hasOwn(right, key) && sameData(left[key], right[key]));
+    return (
+        keys.length === Object.keys(right).length &&
+        keys.every(key => Object.hasOwn(right, key) && sameData(left[key], right[key]))
+    );
 }
 
 const App = {
@@ -17,7 +19,8 @@ const App = {
 
     async init() {
         // 图片库只是可选资源，打开失败或被阻塞不应影响首页和恢复入口。
-        ImageDB.init().then(() => IconService.migrateExistingIcons())
+        ImageDB.init()
+            .then(() => IconService.migrateExistingIcons())
             .catch(error => console.warn('MyTab image cache unavailable', error));
         let data;
         try {
@@ -91,16 +94,23 @@ const App = {
         const categoriesChanged = !sameData(Categories.categories, data.categories);
         const shortcutsChanged = !sameData(Shortcuts.shortcuts, data.shortcuts);
         const widgetsChanged = !sameData(Shortcuts.widgets, data.widgets);
-        const singleCard = widgetId && data.widgets.length === Shortcuts.widgets.length
-            && data.widgets.every((widget, index) => widget.id === widgetId || sameData(widget, Shortcuts.widgets[index]));
+        const singleCard =
+            widgetId &&
+            data.widgets.length === Shortcuts.widgets.length &&
+            data.widgets.every(
+                (widget, index) => widget.id === widgetId || sameData(widget, Shortcuts.widgets[index])
+            );
         // 不让其他标签页的切换操作打断当前视图。
-        const category = selectCategory || !data.categories.some(c => c.id === Categories.currentCategory)
-            ? data.currentCategory : Categories.currentCategory;
+        const category =
+            selectCategory || !data.categories.some(c => c.id === Categories.currentCategory)
+                ? data.currentCategory
+                : Categories.currentCategory;
         const categoryChanged = Categories.currentCategory !== category;
 
         if (!sameData(Settings.settings, data.settings)) {
-            const sameWallpaper = Settings.settings.wallpaper === data.settings.wallpaper
-                && Settings.settings.customWallpaper === data.settings.customWallpaper;
+            const sameWallpaper =
+                Settings.settings.wallpaper === data.settings.wallpaper &&
+                Settings.settings.customWallpaper === data.settings.customWallpaper;
             Settings.settings = data.settings;
             if (languageChanged) I18N.apply(data.settings.language);
             Settings.applySettings({ skipWallpaper: sameWallpaper });
@@ -112,7 +122,13 @@ const App = {
         if (widgetsChanged) Shortcuts.widgets = data.widgets;
         Categories.currentCategory = category;
 
-        if (languageChanged || categoryChanged || categoriesChanged || shortcutsChanged || (widgetsChanged && !singleCard)) {
+        if (
+            languageChanged ||
+            categoryChanged ||
+            categoriesChanged ||
+            shortcutsChanged ||
+            (widgetsChanged && !singleCard)
+        ) {
             Categories.render(Items.counts(data));
         }
         if (languageChanged || categoryChanged || shortcutsChanged || (widgetsChanged && !singleCard)) {
@@ -138,7 +154,7 @@ const App = {
         this.clockMinute = minute;
         // 对齐下一秒或下一分钟，不在后台标签页轮询。
         const interval = Settings.settings.showClock && Settings.settings.showSeconds ? 1000 : 60000;
-        this.clockTimer = setTimeout(() => this.updateClock(), interval - now.getTime() % interval);
+        this.clockTimer = setTimeout(() => this.updateClock(), interval - (now.getTime() % interval));
 
         const timeEl = document.getElementById('time');
         const greetingEl = document.getElementById('greeting');
@@ -169,7 +185,7 @@ const App = {
         if (timeEl) timeEl.textContent = timeStr;
 
         // 问候语
-        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
+        const t = (key, fallback) => (window.I18N ? I18N.t(key) : fallback);
         let greeting;
         if (hours >= 5 && hours < 12) {
             greeting = `${t('greetingMorning', '早上好')} ☀️`;
@@ -188,7 +204,7 @@ const App = {
             weekday: 'long',
             year: 'numeric',
             month: 'long',
-            day: 'numeric'
+            day: 'numeric',
         };
         const locale = window.I18N ? I18N.locale() : 'zh-CN';
         if (dateEl) dateEl.textContent = now.toLocaleDateString(locale, options);
@@ -205,7 +221,7 @@ const App = {
      * 绑定事件
      */
     bindEvents() {
-        const getEl = (id) => document.getElementById(id);
+        const getEl = id => document.getElementById(id);
         const searchInput = getEl('searchInput');
         const searchBtn = getEl('searchBtn');
         const searchEngineSelector = getEl('searchEngineSelector');
@@ -222,7 +238,7 @@ const App = {
         };
 
         // 搜索功能
-        searchInput?.addEventListener('keydown', (e) => {
+        searchInput?.addEventListener('keydown', e => {
             if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
                 this.doSearch();
             }
@@ -231,18 +247,18 @@ const App = {
         searchBtn?.addEventListener('click', () => this.doSearch());
 
         // 搜索引擎选择器
-        searchEngineSelector?.addEventListener('click', (e) => {
+        searchEngineSelector?.addEventListener('click', e => {
             e.stopPropagation();
             searchEngineDropdown.classList.toggle('show');
         });
 
         // 键盘无障碍：Enter/Space 等效点击（选择器与下拉选项均为 div[role=button]）
-        searchEngineSelector?.addEventListener('keydown', (e) => {
+        searchEngineSelector?.addEventListener('keydown', e => {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
             searchEngineSelector.click();
         });
-        searchEngineDropdown?.addEventListener('keydown', (e) => {
+        searchEngineDropdown?.addEventListener('keydown', e => {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             const option = e.target.closest('.search-engine-option');
             if (!option) return;
@@ -251,7 +267,7 @@ const App = {
         });
 
         // 搜索引擎选项
-        searchEngineDropdown?.addEventListener('click', async (e) => {
+        searchEngineDropdown?.addEventListener('click', async e => {
             const option = e.target.closest('.search-engine-option');
             if (!option) return;
             const engine = option.dataset.engine;
@@ -299,7 +315,7 @@ const App = {
 
         Modal.bindEvents();
 
-        document.addEventListener('keydown', (e) => {
+        document.addEventListener('keydown', e => {
             if (e.key === 'Escape' && !e.isComposing) hideMenus();
         });
     },
@@ -312,7 +328,8 @@ const App = {
         const query = searchInput.value.trim();
 
         if (query) {
-            const engine = Settings.searchEngines[Settings.settings.searchEngine] || Settings.searchEngines.google;
+            const engine =
+                Settings.searchEngines[Settings.settings.searchEngine] || Settings.searchEngines.google;
             window.location.href = engine.url + encodeURIComponent(query);
         }
     },
@@ -338,7 +355,7 @@ const App = {
         contextMenu.style.left = x + 'px';
         contextMenu.style.top = y + 'px';
         contextMenu.classList.add('show');
-    }
+    },
 };
 
 // 启动应用

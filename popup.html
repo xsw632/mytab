@@ -1,58 +1,59 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MyTab</title>
-    <link rel="stylesheet" href="css/fonts.css">
-    <link rel="stylesheet" href="css/popup.css">
-</head>
+    <link rel="stylesheet" href="css/fonts.css" />
+    <link rel="stylesheet" href="css/popup.css" />
+  </head>
 
-<body>
+  <body>
     <div class="popup-container">
-        <div class="popup-header">
-            <h1>🏠 MyTab</h1>
-            <p data-i18n="popupTagline">你的个性化新标签页</p>
-        </div>
+      <div class="popup-header">
+        <h1>🏠 MyTab</h1>
+        <p data-i18n="popupTagline">你的个性化新标签页</p>
+      </div>
 
-        <div class="popup-body">
-            <div class="stat-row">
-                <span class="stat-label" data-i18n="popupStatShortcuts">快捷方式</span>
-                <span class="stat-value" id="shortcutCount">0</span>
-            </div>
-            <div class="stat-row">
-                <span class="stat-label" data-i18n="popupStatCategories">分类</span>
-                <span class="stat-value" id="categoryCount">0</span>
-            </div>
-            <div class="stat-row">
-                <span class="stat-label" data-i18n="popupStatWallpaper">当前壁纸</span>
-                <span class="stat-value" id="currentWallpaper">默认</span>
-            </div>
+      <div class="popup-body">
+        <div class="stat-row">
+          <span class="stat-label" data-i18n="popupStatShortcuts">快捷方式</span>
+          <span class="stat-value" id="shortcutCount">0</span>
         </div>
-
-        <div class="add-website-section">
-            <div class="success-message" id="successMessage" data-i18n="popupAdded">✓ 已添加到书签</div>
-            <select class="category-selector" id="categorySelector">
-                <option value="">选择分类...</option>
-            </select>
-            <button class="btn-add-website" id="addWebsiteBtn">
-                📌 <span data-i18n="popupAddWebsite">添加当前网站</span>
-            </button>
+        <div class="stat-row">
+          <span class="stat-label" data-i18n="popupStatCategories">分类</span>
+          <span class="stat-value" id="categoryCount">0</span>
         </div>
-
-        <div class="popup-footer">
-            <button class="btn-open" id="openNewTab">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                    <polyline points="15 3 21 3 21 9" />
-                    <line x1="10" y1="14" x2="21" y2="3" />
-                </svg>
-                <span data-i18n="popupOpenNewTab">打开新标签页</span>
-            </button>
+        <div class="stat-row">
+          <span class="stat-label" data-i18n="popupStatWallpaper">当前壁纸</span>
+          <span class="stat-value" id="currentWallpaper">默认</span>
         </div>
+      </div>
 
-        <div class="version"><span data-i18n="popupVersion">版本</span> <span id="extensionVersion">2.2.1</span></div>
+      <div class="add-website-section">
+        <div class="success-message" id="successMessage" data-i18n="popupAdded">✓ 已添加到书签</div>
+        <select class="category-selector" id="categorySelector">
+          <option value="">选择分类...</option>
+        </select>
+        <button class="btn-add-website" id="addWebsiteBtn">
+          📌 <span data-i18n="popupAddWebsite">添加当前网站</span>
+        </button>
+      </div>
+
+      <div class="popup-footer">
+        <button class="btn-open" id="openNewTab">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+          <span data-i18n="popupOpenNewTab">打开新标签页</span>
+        </button>
+      </div>
+
+      <div class="version">
+        <span data-i18n="popupVersion">版本</span> <span id="extensionVersion">2.2.1</span>
+      </div>
     </div>
 
     <script src="js/i18n/index.js"></script>
@@ -67,6 +68,5 @@
     <script src="js/core/items.js"></script>
     <script src="js/core/storage.js"></script>
     <script src="js/popup.js"></script>
-</body>
-
+  </body>
 </html>

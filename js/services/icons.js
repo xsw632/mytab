@@ -145,7 +145,11 @@ const IconService = {
         }
 
         const connection = navigator.connection;
-        if (connection?.saveData || connection?.effectiveType === '2g' || connection?.effectiveType === 'slow-2g') {
+        if (
+            connection?.saveData ||
+            connection?.effectiveType === '2g' ||
+            connection?.effectiveType === 'slow-2g'
+        ) {
             Log.debug('[ImageDB] Slow connection / data saver enabled, skipping migration...');
             return;
         }
@@ -216,5 +220,5 @@ const IconService = {
         } else {
             setTimeout(() => run(), 0);
         }
-    }
+    },
 };

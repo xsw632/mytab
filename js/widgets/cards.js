@@ -12,7 +12,7 @@ const WidgetCards = {
     getWidgetCardHtml(widget) {
         const title = widget.title || this.getDefaultWidgetTitle(widget.type);
         const display = this.views[widget.type].render(widget, title);
-        const size = (widget?.size === '4' || widget?.size === 4) ? '4' : '8';
+        const size = widget?.size === '4' || widget?.size === 4 ? '4' : '8';
 
         return `
         <div class="shortcut-card widget-card widget-size-${size}"
@@ -58,10 +58,12 @@ const WidgetCards = {
             if (widget.type === 'calendar' && dayChanged) this.updateWidgetCard(widget);
             if (widget.type !== 'weather') continue;
             if (widget.data.last) {
-                const meta = document.querySelector(`.widget-card[data-id="${CSS.escape(widget.id)}"] .wx-meta`);
+                const meta = document.querySelector(
+                    `.widget-card[data-id="${CSS.escape(widget.id)}"] .wx-meta`
+                );
                 if (meta) meta.textContent = WeatherWidget.weatherAge(widget.data.lastFetched);
             }
             if (navigator.onLine) refreshWeather(widget);
         }
-    }
+    },
 };

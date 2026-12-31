@@ -220,7 +220,7 @@
   border-color: var(--primary-color);
 }
 
-.setting-row input[type="checkbox"] {
+.setting-row input[type='checkbox'] {
   width: 20px;
   height: 20px;
   accent-color: var(--primary-color);
@@ -301,7 +301,7 @@
   margin-bottom: 8px;
 }
 
-.form-group input[type="text"] {
+.form-group input[type='text'] {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid var(--border-color);
@@ -341,7 +341,7 @@
   user-select: none;
 }
 
-.checkbox-row input[type="checkbox"] {
+.checkbox-row input[type='checkbox'] {
   width: 18px;
   height: 18px;
   accent-color: var(--primary-color);
@@ -356,7 +356,7 @@
   background: rgba(0, 0, 0, 0.02);
 }
 
-.form-group input[type="text"]:focus {
+.form-group input[type='text']:focus {
   border-color: var(--primary-color);
   box-shadow: 0 0 0 3px var(--primary-light);
 }

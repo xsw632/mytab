@@ -36,8 +36,10 @@ I18N.dict.ko = {
     readDataFailed: '데이터를 읽지 못했습니다. 원본은 유지됩니다. 설정에서 올바른 백업을 가져오세요.',
     legacyIconsMissing: '이전 백업에는 이미지가 없습니다. 누락된 아이콘을 자동으로 가져옵니다.',
     close: '닫기',
-    exportMissingIcons: '다음 바로가기의 로컬 아이콘을 읽을 수 없습니다. 백업에서만 자동 아이콘을 사용할까요? 현재 데이터는 변경되지 않습니다.',
-    editConflict: '다른 탭에서 아래 값을 변경했습니다. 내 변경 내용으로 덮어쓸까요? 취소하면 초안이 유지됩니다.',
+    exportMissingIcons:
+        '다음 바로가기의 로컬 아이콘을 읽을 수 없습니다. 백업에서만 자동 아이콘을 사용할까요? 현재 데이터는 변경되지 않습니다.',
+    editConflict:
+        '다른 탭에서 아래 값을 변경했습니다. 내 변경 내용으로 덮어쓸까요? 취소하면 초안이 유지됩니다.',
     exportDataFailed: '백업하지 못했습니다. 데이터와 업로드한 아이콘을 확인하세요.',
     wallpaper: '배경화면',
     customWallpaper: '사용자 지정 배경화면',
@@ -148,5 +150,5 @@ I18N.dict.ko = {
     exportData: '데이터 내보내기',
     importData: '데이터 가져오기',
     importConfirm: '가져오면 현재 카테고리, 바로가기, 위젯, 설정을 덮어씁니다. 계속할까요?',
-    importInvalid: '가져오기 실패: 유효한 MyTab 백업 파일이 아닙니다'
+    importInvalid: '가져오기 실패: 유효한 MyTab 백업 파일이 아닙니다',
 };

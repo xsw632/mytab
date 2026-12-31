@@ -6,7 +6,7 @@ const TodoWidget = {
         const week = items.filter(i => i.scope === 'week');
         const countLine = `${I18N.t('todoToday')} ${today.filter(i => i.done).length}/${today.length} · ${I18N.t('todoWeek')} ${week.filter(i => i.done).length}/${week.length}`;
 
-        const renderTodoItem = (item) => {
+        const renderTodoItem = item => {
             const checked = item.done ? 'checked' : '';
             return `<label class="todo-item"><input type="checkbox" class="widget-todo-toggle" data-widget="${Dom.escapeHtml(widget.id)}" data-item="${Dom.escapeHtml(item.id)}" ${checked}><span>${Dom.escapeHtml(item.text || '')}</span></label>`;
         };
@@ -30,7 +30,7 @@ const TodoWidget = {
                   <button class="widget-action widget-todo-add" data-id="${Dom.escapeHtml(widget.id)}" data-scope="today" title="${Dom.escapeHtml(I18N.t('todoAddTodayTitle'))}">${Dom.escapeHtml(I18N.t('todoAddTodayButton'))}</button>
                   <button class="widget-action widget-todo-add" data-id="${Dom.escapeHtml(widget.id)}" data-scope="week" title="${Dom.escapeHtml(I18N.t('todoAddWeekTitle'))}">${Dom.escapeHtml(I18N.t('todoAddWeekButton'))}</button>
                 </div>
-            `
+            `,
         };
     },
 
@@ -53,14 +53,12 @@ const TodoWidget = {
         input.type = 'text';
         input.className = 'todo-inline-input';
         input.maxLength = 200;
-        input.placeholder = scope === 'week'
-            ? I18N.t('todoAddWeekTitle')
-            : I18N.t('todoAddTodayTitle');
+        input.placeholder = scope === 'week' ? I18N.t('todoAddWeekTitle') : I18N.t('todoAddTodayTitle');
         group.appendChild(input);
         input.focus();
 
         let finished = false;
-        const finish = async (commit) => {
+        const finish = async commit => {
             if (finished) return;
             finished = true;
             const text = input.value.trim();
@@ -69,21 +67,27 @@ const TodoWidget = {
                 return;
             }
 
-            const saved = await App.commit(['widgets'], data => {
-                const todo = data.widgets.find(w => w.id === widget.id && w.type === 'todo');
-                if (!todo) throw new Error('Todo unavailable');
-                todo.data.items.push({ id: Storage.generateId(), text, done: false, scope });
-            }, { widgetId: widget.id });
+            const saved = await App.commit(
+                ['widgets'],
+                data => {
+                    const todo = data.widgets.find(w => w.id === widget.id && w.type === 'todo');
+                    if (!todo) throw new Error('Todo unavailable');
+                    todo.data.items.push({ id: Storage.generateId(), text, done: false, scope });
+                },
+                { widgetId: widget.id }
+            );
             if (!saved) {
                 finished = false;
                 input.focus();
             } else {
-                const next = document.querySelector(`.widget-card[data-id="${CSS.escape(widget.id)}"] .todo-list`);
+                const next = document.querySelector(
+                    `.widget-card[data-id="${CSS.escape(widget.id)}"] .todo-list`
+                );
                 if (next) next.scrollTop = next.scrollHeight;
             }
         };
 
-        input.addEventListener('keydown', (e) => {
+        input.addEventListener('keydown', e => {
             e.stopPropagation();
             if (e.isComposing) return;
             if (e.key === 'Enter') {
@@ -94,25 +98,29 @@ const TodoWidget = {
         });
         input.addEventListener('blur', () => finish(false));
         // 阻止点击输入框冒泡成卡片点击（会打开小组件编辑弹窗）
-        input.addEventListener('click', (e) => e.stopPropagation());
+        input.addEventListener('click', e => e.stopPropagation());
     },
 
     bind(container) {
-        container?.addEventListener('change', (e) => {
+        container?.addEventListener('change', e => {
             const checkbox = e.target.closest('.widget-todo-toggle');
             if (!checkbox) return;
 
             const widgetId = checkbox.dataset.widget;
             const itemId = checkbox.dataset.item;
             const checked = checkbox.checked;
-            App.commit(['widgets'], data => {
-                const widget = data.widgets.find(w => w.id === widgetId && w.type === 'todo');
-                const item = widget?.data.items.find(i => i.id === itemId);
-                if (!item) throw new Error('Todo unavailable');
-                item.done = checked;
-            }, { widgetId }).then(saved => {
+            App.commit(
+                ['widgets'],
+                data => {
+                    const widget = data.widgets.find(w => w.id === widgetId && w.type === 'todo');
+                    const item = widget?.data.items.find(i => i.id === itemId);
+                    if (!item) throw new Error('Todo unavailable');
+                    item.done = checked;
+                },
+                { widgetId }
+            ).then(saved => {
                 if (!saved) checkbox.checked = !checked;
             });
         });
-    }
+    },
 };

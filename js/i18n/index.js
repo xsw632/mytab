@@ -37,29 +37,45 @@ const I18N = {
 
     locale() {
         switch (this.current) {
-            case 'en': return 'en-US';
-            case 'fr': return 'fr-FR';
-            case 'es': return 'es-ES';
-            case 'ja': return 'ja-JP';
-            case 'de': return 'de-DE';
-            case 'it': return 'it-IT';
-            case 'ko': return 'ko-KR';
+            case 'en':
+                return 'en-US';
+            case 'fr':
+                return 'fr-FR';
+            case 'es':
+                return 'es-ES';
+            case 'ja':
+                return 'ja-JP';
+            case 'de':
+                return 'de-DE';
+            case 'it':
+                return 'it-IT';
+            case 'ko':
+                return 'ko-KR';
             case 'zh_CN':
-            default: return 'zh-CN';
+            default:
+                return 'zh-CN';
         }
     },
 
     weekHeaders() {
         switch (this.current) {
-            case 'en': return ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-            case 'fr': return ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
-            case 'es': return ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
-            case 'ja': return ['日', '月', '火', '水', '木', '金', '土'];
-            case 'de': return ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
-            case 'it': return ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
-            case 'ko': return ['일', '월', '화', '수', '목', '금', '토'];
+            case 'en':
+                return ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+            case 'fr':
+                return ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+            case 'es':
+                return ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+            case 'ja':
+                return ['日', '月', '火', '水', '木', '金', '土'];
+            case 'de':
+                return ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
+            case 'it':
+                return ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
+            case 'ko':
+                return ['일', '월', '화', '수', '목', '금', '토'];
             case 'zh_CN':
-            default: return ['日', '一', '二', '三', '四', '五', '六'];
+            default:
+                return ['日', '一', '二', '三', '四', '五', '六'];
         }
     },
 
@@ -80,7 +96,7 @@ const I18N = {
         document.querySelectorAll('[data-i18n], [data-i18n-placeholder], [data-i18n-title]').forEach(el => {
             this.applyToElement(el);
         });
-    }
+    },
 };
 
 window.I18N = I18N;

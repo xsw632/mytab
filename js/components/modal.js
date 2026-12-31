@@ -23,8 +23,9 @@ const Modal = {
             });
             modal.addEventListener('keydown', e => {
                 if (e.key !== 'Tab') return;
-                const focusable = [...modal.querySelectorAll('button, input, textarea, select, [tabindex]')]
-                    .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+                const focusable = [
+                    ...modal.querySelectorAll('button, input, textarea, select, [tabindex]'),
+                ].filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
                 const first = focusable[0];
                 const last = focusable.at(-1);
                 if (e.target === (e.shiftKey ? first : last)) {
@@ -33,5 +34,5 @@ const Modal = {
                 }
             });
         });
-    }
+    },
 };

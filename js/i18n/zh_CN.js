@@ -36,7 +36,8 @@ I18N.dict.zh_CN = {
     readDataFailed: '无法读取数据，已保留原始内容。请在设置中导入有效备份。',
     legacyIconsMissing: '旧版备份未包含本地图片。找不到原图的快捷方式将自动获取图标。',
     close: '关闭',
-    exportMissingIcons: '无法读取下列快捷方式的本地图标。继续导出会在备份中将这些图标改为自动获取，当前数据保持不变。是否继续？',
+    exportMissingIcons:
+        '无法读取下列快捷方式的本地图标。继续导出会在备份中将这些图标改为自动获取，当前数据保持不变。是否继续？',
     editConflict: '另一页已修改下方内容。确定用你的修改覆盖吗？取消可保留草稿并继续编辑。',
     exportDataFailed: '备份失败，请检查数据及本地上传的图标。',
     wallpaper: '壁纸',
@@ -148,5 +149,5 @@ I18N.dict.zh_CN = {
     exportData: '导出数据',
     importData: '导入数据',
     importConfirm: '导入将覆盖当前的分类、快捷方式、小组件和设置，确定继续吗？',
-    importInvalid: '导入失败：不是有效的 MyTab 备份文件'
+    importInvalid: '导入失败：不是有效的 MyTab 备份文件',
 };

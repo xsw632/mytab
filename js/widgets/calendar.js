@@ -17,11 +17,13 @@ const CalendarWidget = {
         const gridHtml = `
           <div class="cal-grid" style="--weeks:${cells.length / 7}">
             ${weekHeaders.map(w => `<div class="cal-head">${w}</div>`).join('')}
-            ${cells.map(v => {
-                if (!v) return `<div class="cal-cell empty"></div>`;
-                const isToday = Number(v) === today;
-                return `<div class="cal-cell ${isToday ? 'today' : ''}">${v}</div>`;
-            }).join('')}
+            ${cells
+                .map(v => {
+                    if (!v) return `<div class="cal-cell empty"></div>`;
+                    const isToday = Number(v) === today;
+                    return `<div class="cal-cell ${isToday ? 'today' : ''}">${v}</div>`;
+                })
+                .join('')}
           </div>
         `;
 
@@ -31,7 +33,7 @@ const CalendarWidget = {
             bodyHtml: `
               <div class="cal-meta">${Dom.escapeHtml(now.toLocaleDateString(window.I18N ? I18N.locale() : 'zh-CN', { year: 'numeric', month: 'long' }))}</div>
               ${gridHtml}
-            `
+            `,
         };
-    }
+    },
 };

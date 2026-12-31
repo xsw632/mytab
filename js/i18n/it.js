@@ -32,12 +32,17 @@ I18N.dict.it = {
     landscape12: 'Isola',
     landscape13: 'Autunno',
     iconBuiltin: 'Integrata',
-    saveDataFailed: 'Salvataggio non riuscito. I dati precedenti sono intatti. Controlla lo spazio disponibile e riprova.',
-    readDataFailed: 'Impossibile leggere i dati. Gli originali sono intatti. Importa un backup valido nelle impostazioni.',
-    legacyIconsMissing: 'Questo vecchio backup non include le immagini. Le icone mancanti verranno recuperate automaticamente.',
+    saveDataFailed:
+        'Salvataggio non riuscito. I dati precedenti sono intatti. Controlla lo spazio disponibile e riprova.',
+    readDataFailed:
+        'Impossibile leggere i dati. Gli originali sono intatti. Importa un backup valido nelle impostazioni.',
+    legacyIconsMissing:
+        'Questo vecchio backup non include le immagini. Le icone mancanti verranno recuperate automaticamente.',
     close: 'Chiudi',
-    exportMissingIcons: 'Le icone locali di queste scorciatoie non sono disponibili. Usare icone automatiche nel backup? I dati attuali resteranno invariati.',
-    editConflict: 'Un’altra scheda ha modificato i valori seguenti. Sovrascriverli con le tue modifiche? Annulla per mantenere la bozza.',
+    exportMissingIcons:
+        'Le icone locali di queste scorciatoie non sono disponibili. Usare icone automatiche nel backup? I dati attuali resteranno invariati.',
+    editConflict:
+        'Un’altra scheda ha modificato i valori seguenti. Sovrascriverli con le tue modifiche? Annulla per mantenere la bozza.',
     exportDataFailed: 'Backup non riuscito. Controlla i dati e le icone caricate.',
     wallpaper: 'Sfondo',
     customWallpaper: 'Sfondo personalizzato',
@@ -147,6 +152,7 @@ I18N.dict.it = {
     backupRestore: 'Backup e ripristino',
     exportData: 'Esporta dati',
     importData: 'Importa dati',
-    importConfirm: 'L’importazione sovrascriverà categorie, scorciatoie, widget e impostazioni attuali. Continuare?',
-    importInvalid: 'Importazione non riuscita: file di backup MyTab non valido'
+    importConfirm:
+        'L’importazione sovrascriverà categorie, scorciatoie, widget e impostazioni attuali. Continuare?',
+    importInvalid: 'Importazione non riuscita: file di backup MyTab non valido',
 };

@@ -16,19 +16,28 @@ const WeatherService = {
         this.weatherRequests.set(widget.id, request);
         try {
             const cached = this.weatherCache.get(city);
-            const weather = !force && cached && Date.now() - cached.fetchedAt < ttl
-                ? cached : await fetchWeather(city);
+            const weather =
+                !force && cached && Date.now() - cached.fetchedAt < ttl ? cached : await fetchWeather(city);
             if (!weather || this.weatherRequests.get(widget.id) !== request) return;
             this.weatherCache.set(city, weather);
 
             // 请求期间可能已在本页或其他页更换城市、删除组件或重新导入数据。
-            await App.commit(['widgets'], data => {
-                const current = data.widgets.find(w => w.id === widget.id && w.type === 'weather');
-                if (!current || current.data.city.trim() !== city || this.weatherRequests.get(widget.id) !== request
-                    || current.data.lastFetched > weather.fetchedAt) return false;
-                current.data.last = weather.last;
-                current.data.lastFetched = weather.fetchedAt;
-            }, { widgetId: widget.id, background: true });
+            await App.commit(
+                ['widgets'],
+                data => {
+                    const current = data.widgets.find(w => w.id === widget.id && w.type === 'weather');
+                    if (
+                        !current ||
+                        current.data.city.trim() !== city ||
+                        this.weatherRequests.get(widget.id) !== request ||
+                        current.data.lastFetched > weather.fetchedAt
+                    )
+                        return false;
+                    current.data.last = weather.last;
+                    current.data.lastFetched = weather.fetchedAt;
+                },
+                { widgetId: widget.id, background: true }
+            );
         } catch (error) {
             console.warn('[Widgets] Weather fetch failed:', error);
         } finally {
@@ -67,7 +76,7 @@ const WeatherService = {
         const fetchedAt = Date.now();
         return {
             fetchedAt,
-            last: { temp: Math.round(temp), code: Number.isFinite(code) ? code : null }
+            last: { temp: Math.round(temp), code: Number.isFinite(code) ? code : null },
         };
-    }
+    },
 };

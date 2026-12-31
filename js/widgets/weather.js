@@ -22,7 +22,7 @@ const WeatherWidget = {
                   </div>
                   <div class="wx-temp">${last.temp}<span class="wx-unit">°C</span></div>
                   <div class="wx-meta">${Dom.escapeHtml(ageStr)}</div>
-                `
+                `,
             };
         }
 
@@ -35,7 +35,7 @@ const WeatherWidget = {
                 <button class="widget-action widget-weather-refresh" data-id="${Dom.escapeHtml(widget.id)}" title="${Dom.escapeHtml(I18N.t('weatherRefresh'))}">${Dom.escapeHtml(I18N.t('weatherGet'))}</button>
               </div>
               <div class="wx-meta">${Dom.escapeHtml(I18N.t('weatherHint'))}</div>
-            `
+            `,
         };
-    }
+    },
 };
