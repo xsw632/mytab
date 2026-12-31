@@ -16,9 +16,10 @@ MV3 浏览器新标签页扩展（Chrome/Edge），纯原生 JS，无框架、�
 
 ## 验证方式
 
-- 语法检查：`node --check js/<file>.js`
-- 冒烟测试：直接用浏览器打开 `newtab.html`（存储自动走 localStorage 回退，可测大部分 UI 逻辑；网络图标可能因 CORS 失败属正常）。可用 Playwright MCP 自动化。
-- 完整验证需用户在浏览器 `edge://extensions/` 加载解压扩展手动确认，无法自动化的项在汇报中列出让用户验证。
+- 使用 Node.js 24，运行 `npm ci` 和 `npm run install:browser` 安装开发工具和 Chromium。
+- `npm run check` 执行格式、静态检查、单元测试与浏览器回归。需要自动格式化时运行 `npm run format`。
+- `npm run verify` 会额外生成 `dist/mytab-<版本>.zip`，核对解压内容并在临时 Chromium 中重新运行浏览器回归。发布前同步扩展清单、开发包及锁文件版本。
+- 直接打开 `newtab.html` 可验证 localStorage 回退。在已安装 Edge 的机器上设置 `MYTAB_BROWSER=msedge` 可复用浏览器回归。系统输入法及第三方服务的在线可用性需单独验证。
 
 ## 代码约定
 

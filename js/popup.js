@@ -2,13 +2,15 @@
  * Popup Module - 扩展弹出窗口逻辑
  */
 
-// 界面文案：走 I18N，i18n.js 未加载时用中文兜底
+// 词典未加载时用中文兜底。
 const popupT = (key, fallback) => (window.I18N ? I18N.t(key) : fallback);
 
 document.addEventListener('DOMContentLoaded', async () => {
     const getEl = id => document.getElementById(id);
     if (globalThis.chrome?.runtime?.getManifest) {
-        getEl('extensionVersion').textContent = chrome.runtime.getManifest().version;
+        const version = getEl('extensionVersion');
+        version.textContent = chrome.runtime.getManifest().version;
+        version.closest('.version').hidden = false;
     }
     // 获取存储数据
     let data;

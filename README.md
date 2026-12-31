@@ -19,44 +19,43 @@ MyTab 是一个功能丰富的 Chrome 浏览器扩展，它将您的默认新标
 （待发布）
 
 ### 开发者模式安装
-1. 下载或克隆本项目到本地
-2. 打开Edge浏览器，输入 `edge://extensions/`
-3. 开启右上角的"开发者模式"
-4. 点击"加载已解压的扩展程序"
-5. 选择项目文件夹
-6. 扩展程序安装完成！
+
+1. 下载源码，或将发布包 `mytab-2.3.0.zip` 解压到固定目录。
+2. 打开 Chrome 的 `chrome://extensions/` 或 Edge 的 `edge://extensions/`，启用开发者模式。
+3. 点击“加载已解压的扩展程序”，选择包含 `manifest.json` 的目录。
+4. 打开新标签页，确认显示 MyTab 首页。
 
 ## 📁 项目结构
 
-```
+```text
 mytab/
-├── manifest.json          # Chrome扩展清单文件（V3）
-├── newtab.html           # 新标签页主界面
-├── popup.html            # 扩展弹出窗口
-├── css/
-│   └── styles.css        # 主样式文件
+├── manifest.json         # 扩展清单、版本、入口与权限
+├── newtab.html           # 新标签页
+├── popup.html            # 工具栏弹窗
 ├── js/
-│   ├── app.js            # 主应用程序逻辑
-│   ├── categories.js     # 类别管理
-│   ├── shortcuts.js      # 快捷方式与小组件管理
-│   ├── settings.js       # 设置配置
-│   ├── storage.js        # Chrome存储API封装
-│   ├── db.js             # IndexedDB 图片缓存（图标/壁纸离线存储）
-│   ├── i18n.js           # 运行时界面多语言（8 种语言）
-│   └── popup.js          # 弹出窗口逻辑
-├── _locales/             # 商店文案多语言（扩展名称/描述，8 种语言）
-└── images/
-    ├── icon16.png        # 16x16像素图标
-    ├── icon48.png        # 48x48像素图标
-    └── icon128.png       # 128x128像素图标
+│   ├── app.js            # 页面初始化、跨页同步与刷新
+│   ├── popup.js          # 将当前网站添加到所选分类
+│   ├── core/             # 数据规则、存储、图片库与备份
+│   ├── components/       # 分类、网格、拖放、表单、对话框与设置
+│   ├── services/         # 站点图标和天气请求
+│   ├── widgets/          # 便签、待办、日历和天气卡片
+│   └── i18n/             # 运行时翻译工具及各语言词典
+├── css/                  # 基础样式、卡片、对话框、选择器、响应式布局与弹窗
+├── images/               # 扩展图标和内置网站图标
+├── fonts/                # 本地 Inter 字体
+├── _locales/             # 浏览器扩展名称、描述和工具栏标题
+├── scripts/package.mjs   # 发布包生成与校验
+├── tests/                # 单元测试与 Chromium 回归
+└── .github/workflows/    # 持续集成
 ```
 
 ### 多语言说明
 
-项目包含两套互不重叠的 i18n：
+界面和扩展元数据均支持简体中文、英文、法文、西班牙文、日文、德文、意大利文和韩文。
 
-- **`_locales/`** - 仅用于扩展名称、描述等**商店文案**（Chrome 标准 i18n，8 种语言：de/en/es/fr/it/ja/ko/zh_CN）
-- **`js/i18n.js`** - **界面文案**的运行时多语言，随设置中的语言选项即时切换（目前支持 zh_CN/en/fr/es/ja/de/it/ko）
+- 在 `js/i18n/<语言>.js` 中维护界面文案。新增文案时给所有词典补上相同的键和占位符。
+- 在 `_locales/<语言>/messages.json` 中维护浏览器读取的扩展名称、描述和工具栏标题。
+- 添加语言时，同步更新两个页面加载的词典、新标签页语言选项和 `js/i18n/index.js`。单元测试会检查这些来源是否一致。
 
 ## 🛠️ 技术栈
 
@@ -69,53 +68,62 @@ mytab/
 ## 🔧 开发指南
 
 ### 本地开发
-1. 克隆项目到本地
-2. 在Chrome扩展程序页面加载已解压的扩展程序
-3. 修改代码后，点击扩展程序页面的"刷新"按钮即可看到更改
 
-### 回归测试
+扩展使用原生 HTML、CSS 和 JavaScript，加载源码无需安装 Node.js。修改代码后，在浏览器扩展管理页重新加载扩展，再打开一个新标签页。也可以直接打开 `newtab.html` 预览，此时数据保存在本地预览环境的 localStorage 中。工具栏弹窗读取当前标签页等操作需要扩展环境。
 
-运行 `npm run lint` 检查脚本。运行 `npm test` 会在临时 Chromium 配置中加载未打包的扩展，覆盖多标签页并发保存、弹窗、备份、图标、壁纸、待办、日历和天气。测试使用本地模拟网页和可控的图片、天气响应，扩展弹窗通过浏览器标签页 API 读取测试网页。
+页面末尾的普通脚本按依赖顺序加载。增加模块时，更新相应页面的 `<script>`、`eslint.config.js` 中的共享对象和相关测试。需要查看缓存与设置日志时，在页面控制台执行 `globalThis.MYTAB_DEBUG = true`，仅对当前页面生效。
 
-测试使用 Playwright Core 和对应的 Chromium。若项目或用户目录还没有这些开发工具，可在项目目录运行以下命令。扩展本身无需安装测试工具。
+### 验证与打包
+
+开发工具使用 Node.js 24 和 npm。首次运行或更新锁文件后，在仓库根目录执行以下命令。
 
 ```sh
-npm install --no-save --package-lock=false playwright-core@1.56.1
-npx playwright-core install chromium
-npm test
+npm ci
+npm run install:browser
+npm run verify
 ```
+
+Linux 环境如果缺少 Chromium 系统库，可用 `npm run install:browser -- --with-deps` 一并安装。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run format` | 用 Prettier 统一代码格式。JS 系列文件缩进 4 空格，HTML、CSS、JSON 和 YAML 缩进 2 空格 |
+| `npm run format:check` | 只检查格式 |
+| `npm run lint` | 检查扩展、测试和打包脚本 |
+| `npm run test:unit` | 检查排序、编辑冲突、图标、备份、组件渲染和翻译，无需浏览器 |
+| `npm run test:regression` | 用临时 Chromium 配置加载扩展，运行浏览器回归 |
+| `npm test` | 运行全部单元测试和浏览器回归 |
+| `npm run check` | 检查格式、静态规则，再执行 `npm test` |
+| `npm run package` | 根据扩展清单生成 `dist/mytab-<版本>.zip` |
+| `npm run test:package` | 对比 ZIP 文件名单与源码内容，解压到临时目录，重新运行整套浏览器回归 |
+| `npm run verify` | 依次执行 `check`、`package` 和 `test:package` |
+
+测试通过项目内锁定的 Playwright Core 启动独立的 Chromium，不读取日常浏览器配置。测试覆盖多标签页并发编辑、弹窗、备份、拖放、离线图标、壁纸、各类小组件、键盘操作和本地预览。外部网页、图片与天气使用可控响应，输入法选词使用模拟事件。
+
+已安装 Microsoft Edge 时，可设置环境变量 `MYTAB_BROWSER=msedge` 运行同一套浏览器回归。以下 PowerShell 示例会先打包，再在 Edge 的临时配置中测试解压后的扩展，结束时恢复原来的环境变量。
+
+```powershell
+npm run package
+$previousBrowser = $env:MYTAB_BROWSER
+try {
+    $env:MYTAB_BROWSER = 'msedge'
+    npm run test:package
+} finally {
+    $env:MYTAB_BROWSER = $previousBrowser
+}
+```
+
+### 发布流程
+
+以 `manifest.json` 的版本为准，弹窗通过浏览器运行时读取版本。更新版本时同步 `package.json` 与 `package-lock.json`，版本不一致时打包会失败。压缩包只包含扩展入口、页面引用的脚本和样式、内置资源、语言文件及许可证。
+
+GitHub Actions 在推送、拉取请求或手动触发时执行安装、检查、回归和打包。解压后的扩展通过回归后，工作流将 ZIP 上传为 `mytab-extension` 构件，保留 14 天。工作流不会自动发布到扩展商店。
 
 ### 备份与恢复
 
 在设置中导出的第 2 版 JSON 备份包含本地上传的快捷方式图标。在线图标和壁纸会按需重新下载。导入仍兼容第 1 版备份。旧版文件只记录了本地图标的标识，若当前浏览器找不到原图，导入确认框会提醒你改用自动获取。
 
 如果导出时有本地图标无法读取，MyTab 会列出受影响的快捷方式。可以取消并稍后重试，也可以继续导出。继续导出会在备份中将缺失图标改为自动获取，保留可读取的图标，当前浏览器中的数据不变。
-
-### 文件说明
-
-#### `manifest.json`
-扩展程序的配置文件，定义了：
-- 扩展的基本信息（名称、版本、描述）
-- 所需的权限（storage、activeTab 及 HTTPS 主机权限）
-- 新标签页重定向设置
-- 图标配置
-
-#### `newtab.html`
-新标签页的主界面，包含：
-- 时钟显示区域
-- 搜索栏
-- 快捷方式网格
-- 侧边栏类别导航
-
-#### 核心JavaScript模块
-- **app.js** - 应用程序初始化和主逻辑
-- **categories.js** - 管理快捷方式类别
-- **shortcuts.js** - 管理具体的快捷方式与小组件
-- **settings.js** - 处理用户设置
-- **storage.js** - 封装Chrome存储API调用
-- **db.js** - IndexedDB 图片缓存，支持图标与壁纸离线显示
-- **i18n.js** - 界面文案的运行时多语言
-- **popup.js** - 扩展弹出窗口（快捷添加当前网站）
 
 ## 📋 权限说明
 
@@ -141,6 +149,13 @@ npm test
 5. 打开一个Pull Request
 
 ## 📝 更新日志
+
+### v2.3.0
+
+- 拆分网格、表单、拖拽、图标、天气和小组件，保留现有存储格式及两版备份兼容性。
+- 提取共用的数据规则、样式和八种语言词典，支持直接加载扩展和预览 `newtab.html`。
+- 锁定开发依赖，统一格式和静态检查，新增单元测试与浏览器回归。
+- 自动打包并针对解压后的扩展运行完整浏览器回归。
 
 ### v2.2.1
 - 多个标签页分别修改同一条记录的不同字段时自动合并。同一字段发生冲突时，可以确认覆盖或取消并保留草稿。

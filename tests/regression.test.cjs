@@ -1,4 +1,4 @@
-// 使用临时 Chromium 配置，不访问日常浏览器数据。外部图片与天气使用可控响应。
+// 使用临时浏览器配置，不访问日常浏览器数据。外部图片与天气使用可控响应。
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,6 +7,9 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright-core');
 
 const root = process.env.MYTAB_EXTENSION_ROOT || path.resolve(__dirname, '..');
+const channel = process.env.MYTAB_BROWSER || 'chromium';
+assert.ok(['chromium', 'msedge'].includes(channel), 'MYTAB_BROWSER 仅支持 chromium 或 msedge');
+const newTabUrl = channel === 'msedge' ? 'edge://newtab/' : 'chrome://newtab/';
 const png = fs.readFileSync(path.join(root, 'images/icon48.png'));
 const ready = page => page.waitForSelector('body:not(.preload) #addShortcutBtn');
 const read = page => page.evaluate(() => Storage.getAll());
@@ -20,7 +23,7 @@ const openTab = async (ctx, url) => {
 async function profile(t) {
     const ctx = await chromium.launchPersistentContext('', {
         headless: true,
-        channel: 'chromium',
+        channel,
         viewport: { width: 1280, height: 800 },
         args: [
             '--disable-extensions-except=' + root,
@@ -36,7 +39,7 @@ async function profile(t) {
     });
     ctx.setDefaultTimeout(7000);
     await ctx.route(/^https?:\/\//, route => route.fulfill({ contentType: 'image/png', body: png }));
-    const page = await openTab(ctx, 'chrome://newtab/');
+    const page = await openTab(ctx, newTabUrl);
     assert.match(page.url(), /^chrome-extension:/);
     return { ctx, page };
 }
@@ -71,6 +74,7 @@ test('首次打开弹窗有首页，通过弹窗添加、选中分类、编辑�
     await popup.goto(new URL('popup.html', page.url()).href);
     await popup.waitForFunction(() => document.querySelector('#categorySelector').value === 'home');
     assert.equal(await popup.textContent('#categoryCount'), '1');
+    assert.ok(await popup.isVisible('#extensionVersion'));
     assert.equal(await popup.textContent('#extensionVersion'), require('../manifest.json').version);
     await popup.close();
 

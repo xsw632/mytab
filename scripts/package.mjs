@@ -89,7 +89,11 @@ function testPackage(files) {
             mkdirSync(dirname(target), { recursive: true });
             writeFileSync(target, entries[name]);
         }
-        console.log('正在对解压后的扩展运行 Chromium 回归', relative(root, archive));
+        console.log(
+            '正在对解压后的扩展运行浏览器回归',
+            relative(root, archive),
+            process.env.MYTAB_BROWSER || 'chromium'
+        );
         execFileSync(process.execPath, ['--test', 'tests/regression.test.cjs'], {
             cwd: root,
             env: { ...process.env, MYTAB_EXTENSION_ROOT: extension },
