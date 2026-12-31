@@ -5,7 +5,6 @@
 const Categories = {
     categories: [],
     currentCategory: 'home',
-    contextTarget: null,
 
     /**
      * 初始化分类模块
@@ -14,21 +13,12 @@ const Categories = {
         data = data || await Storage.getAll();
         this.categories = data.categories;
         this.currentCategory = data.currentCategory;
-        await this.applyLanguage();
         this.render();
         this.bindEvents();
     },
 
-    async applyLanguage() {
-        if (!window.I18N) return;
-        const home = this.categories.find(c => c.id === 'home' && c.isDefault);
-        if (!home) return;
-
-        const desiredName = I18N.t('currentCategoryHome');
-        if (home.name === desiredName) return;
-
-        home.name = desiredName;
-        await Storage.saveCategories(this.categories);
+    displayName(category) {
+        return category.isDefault ? I18N.t('currentCategoryHome') : category.name;
     },
 
     /**
@@ -41,7 +31,7 @@ const Categories = {
 
         container.innerHTML = this.categories.map(cat => {
             const shortcutCount = Shortcuts.getCountByCategory(cat.id);
-            const safeName = Shortcuts.escapeHtml(cat.name);
+            const safeName = Shortcuts.escapeHtml(this.displayName(cat));
             return `
         <div class="category-item ${cat.id === this.currentCategory ? 'active' : ''}"
              data-id="${Shortcuts.escapeHtml(cat.id)}" title="${safeName}"
@@ -56,7 +46,7 @@ const Categories = {
         const currentCat = this.categories.find(c => c.id === this.currentCategory);
         const nameEl = getEl('currentCategoryName');
         if (nameEl && currentCat) {
-            nameEl.textContent = currentCat.name;
+            nameEl.textContent = this.displayName(currentCat);
         }
     },
 
@@ -64,21 +54,12 @@ const Categories = {
      * 移动快捷方式到指定分类
      */
     async moveShortcutToCategory(shortcutId, categoryId) {
-        const index = Shortcuts.shortcuts.findIndex(s => s.id === shortcutId);
-        if (index !== -1) {
-            // 如果已经在该分类，则忽略
-            if (Shortcuts.shortcuts[index].categoryId === categoryId) return;
-
-            Shortcuts.shortcuts[index].categoryId = categoryId;
-            await Storage.saveShortcuts(Shortcuts.shortcuts);
-
-            // 重新渲染当前视图
-            Shortcuts.render();
-            this.render();
-
-            // 提示用户 (可选)
-            // console.log(`Moved shortcut ${shortcutId} to ${categoryId}`);
-        }
+        await App.commit(['shortcuts'], data => {
+            const shortcut = data.shortcuts.find(s => s.id === shortcutId);
+            if (!shortcut || shortcut.categoryId === categoryId || !data.categories.some(c => c.id === categoryId)) return false;
+            shortcut.order = Storage.nextOrder(data, categoryId);
+            shortcut.categoryId = categoryId;
+        });
     },
 
     /**
@@ -116,12 +97,10 @@ const Categories = {
             const item = e.target.closest('.category-item');
             if (item && !this.categories.find(c => c.id === item.dataset.id)?.isDefault) {
                 e.preventDefault();
-                this.contextTarget = { type: 'category', id: item.dataset.id };
-                App.showContextMenu(e.pageX, e.pageY);
+                App.showContextMenu(e.clientX, e.clientY, { type: 'category', id: item.dataset.id });
             }
         });
 
-        // 添加分类按钮
         // 拖拽移动（快捷方式/小组件）到分类 - 使用事件委托
         container?.addEventListener('dragover', (e) => {
             const item = e.target.closest('.category-item');
@@ -217,10 +196,10 @@ const Categories = {
      * 选择分类
      */
     async selectCategory(id) {
-        this.currentCategory = id;
-        await Storage.saveCurrentCategory(id);
-        this.render();
-        Shortcuts.render();
+        await App.commit(['currentCategory'], data => {
+            if (!data.categories.some(c => c.id === id)) return false;
+            data.currentCategory = id;
+        });
     },
 
     /**
@@ -296,26 +275,17 @@ const Categories = {
             return;
         }
 
-        if (idInput.value) {
-            // 编辑
-            const index = this.categories.findIndex(c => c.id === idInput.value);
-            if (index !== -1) {
-                this.categories[index].name = name;
-                this.categories[index].icon = icon;
+        const id = idInput.value;
+        const saved = await App.commit(['categories'], data => {
+            if (id) {
+                const category = data.categories.find(c => c.id === id);
+                if (!category || category.isDefault) throw new Error('Category unavailable');
+                Object.assign(category, { name, icon });
+            } else {
+                data.categories.push({ id: Storage.generateId(), name, icon, isDefault: false });
             }
-        } else {
-            // 新增
-            this.categories.push({
-                id: Storage.generateId(),
-                name,
-                icon,
-                isDefault: false
-            });
-        }
-
-        await Storage.saveCategories(this.categories);
-        this.render();
-        this.hideModal();
+        });
+        if (saved) this.hideModal();
     },
 
     /**
@@ -330,30 +300,26 @@ const Categories = {
      */
     async delete(id) {
         const cat = this.categories.find(c => c.id === id);
-        if (cat?.isDefault) return;
+        if (!cat || cat.isDefault) return;
 
         const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
-        const homeName = this.categories.find(c => c.id === 'home')?.name || t('currentCategoryHome', '首页');
+        const homeName = t('currentCategoryHome', '首页');
         const msg = window.I18N
             ? I18N.format('confirmDeleteCategory', { name: cat?.name || '', home: homeName })
             : `确定要删除分类 "${cat?.name}" 吗？该分类下的快捷方式将移至首页。`;
-        if (confirm(msg)) {
-            // 将该分类的快捷方式移至首页
-            await Shortcuts.moveCategoryItemsToHome(id);
-
-            // 删除分类
-            this.categories = this.categories.filter(c => c.id !== id);
-            await Storage.saveCategories(this.categories);
-
-            // 如果当前分类被删除，切换到首页
-            if (this.currentCategory === id) {
-                this.currentCategory = 'home';
-                await Storage.saveCurrentCategory('home');
+        if (!confirm(msg)) return;
+        await App.commit(['categories', 'shortcuts', 'widgets', 'currentCategory'], data => {
+            const category = data.categories.find(c => c.id === id);
+            if (!category || category.isDefault) return false;
+            let order = Storage.nextOrder(data, 'home');
+            for (const item of [...data.shortcuts, ...data.widgets]) {
+                if (item.categoryId !== id) continue;
+                item.categoryId = 'home';
+                item.order = order++;
             }
-
-            this.render();
-            Shortcuts.render();
-        }
+            data.categories = data.categories.filter(c => c.id !== id);
+            if (data.currentCategory === id) data.currentCategory = 'home';
+        });
     }
 };
 

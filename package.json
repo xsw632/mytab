@@ -4,7 +4,8 @@
   "private": true,
   "description": "MyTab 新标签页扩展的开发工具配置（扩展本体无构建步骤、无运行时依赖）",
   "scripts": {
-    "lint": "eslint js/"
+    "lint": "eslint js/",
+    "test": "node --test tests/regression.test.cjs"
   },
   "devDependencies": {
     "eslint": "^10.6.0",

@@ -361,7 +361,7 @@ body {
   position: absolute;
   top: 100%;
   left: 0;
-  width: 200px;
+  width: min(200px, 100%);
   background: var(--surface);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-xl);
@@ -448,6 +448,7 @@ body {
 .shortcut-icon {
   width: 50px;
   height: 50px;
+  flex-shrink: 0;
   border-radius: 12px;
   display: flex;
   align-items: center;
@@ -535,6 +536,13 @@ body {
   overflow: hidden;
 }
 
+.widget-card[data-type="calendar"] .widget-body,
+.widget-card[data-type="todo"] .widget-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .widget-card .shortcut-name {
   color: #111827;
   text-shadow: none;
@@ -579,6 +587,10 @@ body {
 }
 
 .todo-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
   width: 100%;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -626,6 +638,7 @@ body {
 }
 
 .todo-actions {
+  flex-shrink: 0;
   width: 100%;
   display: flex;
   gap: 8px;
@@ -691,9 +704,12 @@ body {
 }
 
 .cal-grid {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto repeat(var(--weeks), minmax(0, 1fr));
+  gap: 3px;
 }
 
 .cal-head {
@@ -703,9 +719,11 @@ body {
 }
 
 .cal-cell {
+  display: grid;
+  place-items: center;
   font-size: 12px;
-  text-align: center;
-  padding: 6px 0;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   border-radius: 8px;
   background: rgba(17, 24, 39, 0.04);
 }
@@ -1151,6 +1169,9 @@ body {
 
 .icon-option {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: transparent;
   padding: 10px;
   text-align: center;
   border: 1px solid var(--border-color);
@@ -1307,27 +1328,45 @@ body {
     font-size: 18px;
   }
 
-  .shortcuts-grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(90px, 100%), 1fr));
-    gap: 12px;
-  }
-
-  .shortcut-card {
-    padding: 16px 10px;
-  }
-
-  .shortcut-icon {
-    width: 40px;
-    height: 40px;
-  }
-
-  .shortcut-icon img {
-    width: 24px;
-    height: 24px;
-  }
-
   .wallpaper-grid {
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .content {
+    padding-inline: 10px;
+  }
+
+  .time {
+    font-size: min(48px, 11vw);
+    letter-spacing: -1px;
+  }
+
+  .search-engine-selector,
+  .search-input,
+  .search-btn {
+    padding-inline: 6px;
+  }
+
+  .custom-wallpaper {
+    flex-wrap: wrap;
+  }
+
+  .custom-wallpaper input {
+    min-width: 0;
+  }
+
+  .widget-card {
+    padding: 8px;
+  }
+
+  .todo-actions {
+    gap: 4px;
+  }
+
+  .widget-action {
+    padding-inline: 4px;
   }
 }
 

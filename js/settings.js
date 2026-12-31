@@ -4,32 +4,39 @@
 
 const Settings = {
     settings: {},
+    wallpaperRequest: 0,
+
+    async change(patch) {
+        const saved = await App.commit(['settings'], data => Object.assign(data.settings, patch));
+        if (!saved) this.updateSettingsForm();
+        return saved;
+    },
 
     // 壁纸列表
     wallpapers: [
-        { id: 'none', name: '无', url: '' },
+        { id: 'none', url: '' },
         // 渐变背景
-        { id: 'gradient1', name: '渐变1', url: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
-        { id: 'gradient2', name: '渐变2', url: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' },
-        { id: 'gradient3', name: '渐变3', url: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' },
-        { id: 'gradient4', name: '渐变4', url: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)' },
-        { id: 'gradient5', name: '渐变5', url: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)' },
-        { id: 'gradient6', name: '渐变6', url: 'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)' },
-        { id: 'gradient7', name: '渐变7', url: 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)' },
+        { id: 'gradient1', url: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+        { id: 'gradient2', url: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' },
+        { id: 'gradient3', url: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' },
+        { id: 'gradient4', url: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)' },
+        { id: 'gradient5', url: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)' },
+        { id: 'gradient6', url: 'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)' },
+        { id: 'gradient7', url: 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)' },
         // 风景图片 - 使用 &amp; 避免 HTML 解析问题
-        { id: 'landscape1', name: '山脉', url: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1920&q=80' },
-        { id: 'landscape2', name: '海滩', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920&q=80' },
-        { id: 'landscape3', name: '森林', url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?w=1920&q=80' },
-        { id: 'landscape4', name: '湖泊', url: 'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=1920&q=80' },
-        { id: 'landscape5', name: '星空', url: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1920&q=80' },
-        { id: 'landscape6', name: '日落', url: 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1920&q=80' },
-        { id: 'landscape7', name: '樱花', url: 'https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1920&q=80' },
-        { id: 'landscape8', name: '雪山', url: 'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?w=1920&q=80' },
-        { id: 'landscape9', name: '大漠', url: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1920&q=80' },
-        { id: 'landscape10', name: '极光', url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1920&q=80' },
-        { id: 'landscape11', name: '雨林', url: 'https://images.unsplash.com/photo-1511497584788-876760111969?w=1920&q=80' },
-        { id: 'landscape12', name: '海岛', url: 'https://images.unsplash.com/photo-1559128010-7c1ad6e1b6a5?w=1920&q=80' },
-        { id: 'landscape13', name: '秋色', url: 'https://images.unsplash.com/photo-1507371341162-fe63244634c5?w=1920&q=80' }
+        { id: 'landscape1', url: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1920&q=80' },
+        { id: 'landscape2', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920&q=80' },
+        { id: 'landscape3', url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?w=1920&q=80' },
+        { id: 'landscape4', url: 'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=1920&q=80' },
+        { id: 'landscape5', url: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1920&q=80' },
+        { id: 'landscape6', url: 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1920&q=80' },
+        { id: 'landscape7', url: 'https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1920&q=80' },
+        { id: 'landscape8', url: 'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?w=1920&q=80' },
+        { id: 'landscape9', url: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1920&q=80' },
+        { id: 'landscape10', url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1920&q=80' },
+        { id: 'landscape11', url: 'https://images.unsplash.com/photo-1511497584788-876760111969?w=1920&q=80' },
+        { id: 'landscape12', url: 'https://images.unsplash.com/photo-1559128010-7c1ad6e1b6a5?w=1920&q=80' },
+        { id: 'landscape13', url: 'https://images.unsplash.com/photo-1507371341162-fe63244634c5?w=1920&q=80' }
     ],
 
     // 搜索引擎配置
@@ -64,9 +71,6 @@ const Settings = {
         data = data || await Storage.getAll();
         this.settings = data.settings;
         console.log('Loaded settings:', this.settings);
-        if (window.I18N) {
-            I18N.apply(this.settings.language);
-        }
         this.applySettings({ skipWallpaper });
         this.renderWallpaperGrid();
         this.bindEvents();
@@ -77,16 +81,6 @@ const Settings = {
      * 应用设置
      */
     applySettings({ skipWallpaper = false } = {}) {
-        if (window.I18N) {
-            I18N.apply(this.settings.language);
-        }
-        const rerenderViews = () => {
-            if (window.Categories?.render) Categories.render();
-            if (window.Shortcuts?.render) Shortcuts.render();
-        };
-        if (window.Categories?.applyLanguage) {
-            Categories.applyLanguage().then(rerenderViews);
-        }
         // 应用壁纸（启动时 App.init 已提前应用则跳过，避免重复）
         if (!skipWallpaper) {
             this.applyWallpaper();
@@ -128,6 +122,7 @@ const Settings = {
 
         if (!wallpaperEl) return;
 
+        const request = ++this.wallpaperRequest;
         const wpId = this.settings.wallpaper || 'none';
         const customWp = this.settings.customWallpaper;
         const wp = this.wallpapers.find(w => w.id === wpId);
@@ -138,7 +133,7 @@ const Settings = {
         // 重置样式
         wallpaperEl.style.cssText = '';
 
-        if (!wpUrl || wpId === 'none') {
+        if (!wpUrl) {
             overlayEl.style.background = 'rgba(248, 250, 252, 0.95)';
             return;
         }
@@ -157,6 +152,7 @@ const Settings = {
             if (window.ImageDB) {
                 try {
                     const blob = await ImageDB.getImage(wpUrl);
+                    if (request !== this.wallpaperRequest) return;
                     if (blob) {
                         console.log('Wallpaper cache hit');
                         finalUrl = ImageDB.getObjectUrl(wpUrl, blob);
@@ -175,6 +171,7 @@ const Settings = {
                 }
             }
 
+            if (request !== this.wallpaperRequest) return;
             // 使用拆分属性确保渲染正确
             wallpaperEl.style.backgroundImage = `url('${finalUrl}')`;
             wallpaperEl.style.backgroundSize = 'cover';
@@ -184,73 +181,130 @@ const Settings = {
         }
     },
 
-    /**
-     * 导出全部数据为 JSON 备份文件（IndexedDB 图标/壁纸缓存不导出，联网自动重建）
-     */
+    // 网络图片可以重新下载，本地上传的图标则必须和快捷方式一起备份。
+    localIconKeys(data) {
+        return new Set(data.shortcuts.map(s => s.icon).filter(key => key?.startsWith('local-')));
+    },
+
     async exportData() {
-        const data = await Storage.getAll();
-        const backup = {
-            version: 1,
-            exportedAt: new Date().toISOString(),
-            data: {
-                settings: data.settings,
-                categories: data.categories,
-                shortcuts: data.shortcuts,
-                widgets: data.widgets,
-                currentCategory: data.currentCategory
-            }
-        };
-        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const now = new Date();
-        const pad = (n) => String(n).padStart(2, '0');
-        a.href = url;
-        a.download = `mytab-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
+        try {
+            const backup = await Storage.withLock(async () => {
+                const data = await Storage.getAll();
+                const localIcons = {};
+                for (const key of this.localIconKeys(data)) {
+                    const blob = await ImageDB.getImage(key);
+                    if (!blob) throw new Error('Local image missing: ' + key);
+                    localIcons[key] = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = () => reject(reader.error);
+                        reader.readAsDataURL(blob);
+                    });
+                }
+                return { version: 2, exportedAt: new Date().toISOString(), data, localIcons };
+            });
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            a.href = url;
+            a.download = `mytab-backup-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            console.error('Backup failed', error);
+            alert(I18N.t('exportDataFailed'));
+        }
     },
 
-    /**
-     * 校验备份文件结构：version 存在且 5 个数据 key 类型正确
-     */
     isValidBackup(backup) {
-        if (!backup || typeof backup !== 'object' || Array.isArray(backup)) return false;
-        if (!('version' in backup)) return false;
-        const d = backup.data;
-        if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
-        return !!d.settings && typeof d.settings === 'object' && !Array.isArray(d.settings)
-            && Array.isArray(d.categories)
-            && Array.isArray(d.shortcuts)
-            && Array.isArray(d.widgets)
-            && typeof d.currentCategory === 'string';
+        if (![1, 2].includes(backup?.version) || !Storage.isValidData(backup.data)) return false;
+        const { data, localIcons } = backup;
+        if (!data.shortcuts.every(s => {
+            try {
+                return ['https:', 'http:', 'file:'].includes(new URL(s.url).protocol);
+            } catch {
+                return false;
+            }
+        })) return false;
+        if (backup.version === 1) return true;
+        if (!localIcons || typeof localIcons !== 'object' || Array.isArray(localIcons)) return false;
+        const keys = this.localIconKeys(data);
+        return keys.size === Object.keys(localIcons).length && [...keys].every(key =>
+            typeof localIcons[key] === 'string' && /^data:image\/[\w.+-]+;base64,[A-Za-z0-9+/]+={0,2}$/i.test(localIcons[key])
+        );
     },
 
-    /**
-     * 从备份文件导入：解析/校验失败提示且不改动现有数据，确认后逐 key 覆盖写入并刷新
-     */
     async importData(file) {
-        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
         let backup;
+        const images = new Map();
         try {
             backup = JSON.parse(await file.text());
-        } catch (e) {
-            alert(t('importInvalid', '导入失败：不是有效的 MyTab 备份文件'));
+            if (!this.isValidBackup(backup)) throw new Error('Invalid backup');
+            if (backup.version === 2) {
+                for (const [key, url] of Object.entries(backup.localIcons)) {
+                    const image = new Image();
+                    image.src = url;
+                    await image.decode();
+                    const [header, encoded] = url.split(',');
+                    const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+                    images.set(key, new Blob([bytes], { type: header.slice(5, -7) }));
+                }
+            }
+        } catch {
+            alert(I18N.t('importInvalid'));
             return;
         }
-        if (!this.isValidBackup(backup)) {
-            alert(t('importInvalid', '导入失败：不是有效的 MyTab 备份文件'));
+        let message = I18N.t('importConfirm');
+        // 旧版备份只有图片键。同一台设备上沿用原图，跨设备缺失时改用自动图标。
+        if (backup.version === 1) {
+            try {
+                const missing = new Set();
+                for (const key of this.localIconKeys(backup.data)) {
+                    if (!await ImageDB.getImage(key)) missing.add(key);
+                }
+                if (missing.size) {
+                    for (const shortcut of backup.data.shortcuts) {
+                        if (missing.has(shortcut.icon)) shortcut.icon = 'auto';
+                    }
+                    message += '\n' + I18N.t('legacyIconsMissing');
+                }
+            } catch (error) {
+                console.error('Local icon check failed', error);
+                alert(I18N.t('saveDataFailed'));
+                return;
+            }
+        }
+        if (!confirm(message)) return;
+
+        const staged = new Map();
+        try {
+            await Storage.withLock(async () => {
+                // 使用新键暂存，导入失败时旧记录引用的图片不会被改动。
+                for (const [key, blob] of images) {
+                    const id = 'local-' + Storage.generateId();
+                    await ImageDB.saveImage(id, blob);
+                    staged.set(key, id);
+                }
+                const data = backup.data;
+                for (const shortcut of data.shortcuts) {
+                    if (staged.has(shortcut.icon)) shortcut.icon = staged.get(shortcut.icon);
+                }
+                await Storage.write({
+                    settings: { ...Storage.defaults.settings, ...data.settings },
+                    categories: data.categories,
+                    shortcuts: data.shortcuts,
+                    widgets: data.widgets,
+                    currentCategory: data.currentCategory
+                });
+            });
+        } catch (error) {
+            await Promise.allSettled([...staged.values()].map(id => ImageDB.deleteImage(id)));
+            console.error('Import failed', error);
+            alert(I18N.t('saveDataFailed'));
             return;
         }
-        if (!confirm(t('importConfirm', '导入将覆盖当前的分类、快捷方式、小组件和设置，确定继续吗？'))) {
-            return;
-        }
-        const d = backup.data;
-        await Storage.saveSettings(d.settings);
-        await Storage.saveCategories(d.categories);
-        await Storage.saveShortcuts(d.shortcuts);
-        await Storage.saveWidgets(d.widgets);
-        await Storage.saveCurrentCategory(d.currentCategory);
         location.reload();
     },
 
@@ -297,6 +351,9 @@ const Settings = {
         const currentWpId = this.settings.wallpaper || 'none';
 
         container.innerHTML = this.wallpapers.map(wp => {
+            const name = wp.id === 'none' ? I18N.t('popupWallpaperNone')
+                : wp.id.startsWith('gradient') ? I18N.format('gradientName', { n: wp.id.slice(8) })
+                    : I18N.t(wp.id);
             const isActive = currentWpId === wp.id && !this.settings.customWallpaper;
             let styleAttr = '';
 
@@ -316,8 +373,8 @@ const Settings = {
 
             return `
         <div class="wallpaper-option ${isActive ? 'active' : ''} ${wp.id === 'none' ? 'none' : ''}" 
-             data-id="${wp.id}" style="${styleAttr}" title="${wp.name}">
-          ${wp.id === 'none' ? '无背景' : ''}
+             data-id="${wp.id}" style="${styleAttr}" title="${Shortcuts.escapeHtml(name)}">
+          ${wp.id === 'none' ? Shortcuts.escapeHtml(name) : ''}
         </div>
       `;
         }).join('');
@@ -333,11 +390,6 @@ const Settings = {
         const wallpaperGrid = document.getElementById('wallpaperGrid');
         const customWallpaperUrl = document.getElementById('customWallpaperUrl');
         const applyCustomWallpaper = document.getElementById('applyCustomWallpaper');
-        const saveSettings = () => Storage.saveSettings(this.settings);
-        const setSectionVisible = (el, isVisible) => {
-            if (el) el.style.display = isVisible ? '' : 'none';
-        };
-
         // 打开设置
         if (settingsBtn) {
             settingsBtn.addEventListener('click', () => {
@@ -362,117 +414,27 @@ const Settings = {
             });
         }
 
-        // 壁纸选择 - 使用事件委托
-        if (wallpaperGrid) {
-            wallpaperGrid.addEventListener('click', async (e) => {
-                const option = e.target.closest('.wallpaper-option');
-                if (option) {
-                    const id = option.dataset.id;
-                    console.log('Wallpaper clicked:', id);
+        wallpaperGrid?.addEventListener('click', async e => {
+            const option = e.target.closest('.wallpaper-option');
+            if (option && await this.change({ wallpaper: option.dataset.id, customWallpaper: '' })) {
+                customWallpaperUrl.value = '';
+            }
+        });
 
-                    this.settings.wallpaper = id;
-                    this.settings.customWallpaper = '';
+        applyCustomWallpaper?.addEventListener('click', () => {
+            const url = customWallpaperUrl.value.trim();
+            if (url) this.change({ customWallpaper: url });
+        });
 
-                    await saveSettings();
-                    console.log('Settings saved:', this.settings);
-
-                    this.renderWallpaperGrid();
-                    this.applyWallpaper();
-                }
-            });
-        }
-
-        // 自定义壁纸
-        if (applyCustomWallpaper) {
-            applyCustomWallpaper.addEventListener('click', async () => {
-                const url = customWallpaperUrl.value.trim();
-                if (url) {
-                    console.log('Applying custom wallpaper:', url);
-                    this.settings.customWallpaper = url;
-                    await saveSettings();
-                    this.renderWallpaperGrid();
-                    this.applyWallpaper();
-                }
-            });
-        }
-
-        // 时钟格式
-        const clockFormatEl = document.getElementById('clockFormat');
-        if (clockFormatEl) {
-            clockFormatEl.addEventListener('change', async (e) => {
-                this.settings.clockFormat = e.target.value;
-                await saveSettings();
-                App.updateClock();
-            });
-        }
-
-        // 显示秒数
-        const showSecondsEl = document.getElementById('showSeconds');
-        if (showSecondsEl) {
-            showSecondsEl.addEventListener('change', async (e) => {
-                this.settings.showSeconds = e.target.checked;
-                await saveSettings();
-                App.updateClock();
-            });
-        }
-
-        // 默认搜索引擎
-        const defaultEngineEl = document.getElementById('defaultSearchEngine');
-        if (defaultEngineEl) {
-            defaultEngineEl.addEventListener('change', async (e) => {
-                this.settings.searchEngine = e.target.value;
-                await saveSettings();
-                this.updateSearchEngineIcon();
-            });
-        }
-
-        // 显示侧边栏
-        const showSidebarEl = document.getElementById('showSidebar');
-        if (showSidebarEl) {
-            showSidebarEl.addEventListener('change', async (e) => {
-                this.settings.showSidebar = e.target.checked;
-                await saveSettings();
-                const sidebar = document.getElementById('sidebar');
-                if (sidebar) {
-                    sidebar.classList.toggle('collapsed', !e.target.checked);
-                }
-            });
-        }
-
-        // 显示时钟
-        const showClockEl = document.getElementById('showClock');
-        if (showClockEl) {
-            showClockEl.addEventListener('change', async (e) => {
-                this.settings.showClock = e.target.checked;
-                await saveSettings();
-                setSectionVisible(document.querySelector('.clock-section'), e.target.checked);
-            });
-        }
-
-        // 显示搜索栏
-        const showSearchEl = document.getElementById('showSearch');
-        if (showSearchEl) {
-            showSearchEl.addEventListener('change', async (e) => {
-                this.settings.showSearch = e.target.checked;
-                await saveSettings();
-                setSectionVisible(document.querySelector('.search-section'), e.target.checked);
-            });
-        }
-
-        const languageSelect = document.getElementById('languageSelect');
-        if (languageSelect) {
-            languageSelect.addEventListener('change', async (e) => {
-                this.settings.language = e.target.value;
-                await saveSettings();
-                if (window.I18N) {
-                    I18N.apply(this.settings.language);
-                }
-                if (window.Categories?.applyLanguage) {
-                    await Categories.applyLanguage();
-                }
-                if (window.Categories?.render) Categories.render();
-                if (window.Shortcuts?.render) Shortcuts.render();
-                App.updateClock();
+        const fields = {
+            clockFormat: 'clockFormat', showSeconds: 'showSeconds',
+            defaultSearchEngine: 'searchEngine', languageSelect: 'language',
+            showSidebar: 'showSidebar', showClock: 'showClock', showSearch: 'showSearch'
+        };
+        for (const [id, key] of Object.entries(fields)) {
+            const input = document.getElementById(id);
+            input?.addEventListener('change', () => {
+                this.change({ [key]: input.type === 'checkbox' ? input.checked : input.value });
             });
         }
 

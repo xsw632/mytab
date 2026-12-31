@@ -2,44 +2,92 @@
  * App Module - 主应用逻辑
  */
 
+// chrome.storage 可能改变字段的枚举顺序。比较实际值，避免重复渲染同一次写入。
+function sameData(left, right) {
+    if (left === right) return true;
+    if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+    if (Array.isArray(left) !== Array.isArray(right)) return false;
+    const keys = Object.keys(left);
+    return keys.length === Object.keys(right).length
+        && keys.every(key => Object.hasOwn(right, key) && sameData(left[key], right[key]));
+}
+
 const App = {
-    /**
-     * 初始化应用
-     */
+    contextTarget: null,
+
     async init() {
-        // 启动只读一次存储，壁纸提前应用与各模块初始化共用同一份数据
-        const dataPromise = Storage.getAll();
-
-        // 提前应用壁纸：不等待快捷方式渲染，与其他初始化并行（fire-and-forget）
-        (async () => {
-            try {
-                const data = await dataPromise;
-                Settings.settings = data.settings;
-                await Settings.applyWallpaper();
-            } catch (e) {
-                console.warn('[App] Early wallpaper apply failed:', e);
-            }
-        })();
-
-        // 初始化 DB
-        if (window.ImageDB) {
-            await ImageDB.init();
-            // 迁移：缓存现有快捷方式的图标（只运行一次）
-            ImageDB.migrateExistingIcons();
+        const dbReady = ImageDB.init();
+        let data;
+        try {
+            data = await Storage.getAll();
+        } catch (error) {
+            // 保留损坏的原始存储，仍提供可用的设置和备份恢复入口。
+            console.error('MyTab data unavailable', error);
+            data = structuredClone(Storage.defaults);
+            alert(I18N.t('readDataFailed'));
         }
-
-        // 初始化各模块（壁纸已提前应用，Settings 跳过重复应用）
-        const data = await dataPromise;
+        Settings.settings = data.settings;
+        I18N.apply(data.settings.language);
+        Settings.applyWallpaper();
+        await dbReady;
+        ImageDB.migrateExistingIcons();
         await Categories.init(data);
         await Shortcuts.init(data);
         await Settings.init(data, { skipWallpaper: true });
 
-        // 初始化时钟
         this.updateClock();
         setInterval(() => this.updateClock(), 1000);
-
-        // 绑定事件
         this.bindEvents();
+        Storage.watch(latest => this.sync(latest));
+    },
+
+    // 写入成功才更新界面。发生错误时保留编辑框，让用户能继续修改或重试。
+    async commit(keys, change, { widgetId, background = false } = {}) {
+        let data;
+        try {
+            data = await Storage.update(keys, change);
+        } catch (error) {
+            console.error('MyTab save failed', error);
+            if (!background) alert(I18N.t('saveDataFailed'));
+            return false;
+        }
+        if (!data) return false;
+        this.sync(data, keys.length === 1 && keys[0] === 'currentCategory', widgetId);
+        return true;
+    },
+
+    sync(data, selectCategory = false, widgetId = null) {
+        const languageChanged = Settings.settings.language !== data.settings.language;
+        const categoriesChanged = !sameData(Categories.categories, data.categories);
+        const shortcutsChanged = !sameData(Shortcuts.shortcuts, data.shortcuts);
+        const widgetsChanged = !sameData(Shortcuts.widgets, data.widgets);
+        const singleCard = widgetId && data.widgets.length === Shortcuts.widgets.length
+            && data.widgets.every((widget, index) => widget.id === widgetId || sameData(widget, Shortcuts.widgets[index]));
+        // 不让其他标签页的切换操作打断当前视图。
+        const category = selectCategory || !data.categories.some(c => c.id === Categories.currentCategory)
+            ? data.currentCategory : Categories.currentCategory;
+        const categoryChanged = Categories.currentCategory !== category;
+
+        if (!sameData(Settings.settings, data.settings)) {
+            const sameWallpaper = Settings.settings.wallpaper === data.settings.wallpaper
+                && Settings.settings.customWallpaper === data.settings.customWallpaper;
+            Settings.settings = data.settings;
+            if (languageChanged) I18N.apply(data.settings.language);
+            Settings.applySettings({ skipWallpaper: sameWallpaper });
+            if (languageChanged || !sameWallpaper) Settings.renderWallpaperGrid();
+            this.updateClock();
+        }
+        if (categoriesChanged) Categories.categories = data.categories;
+        if (shortcutsChanged) Shortcuts.shortcuts = data.shortcuts;
+        if (widgetsChanged) Shortcuts.widgets = data.widgets;
+        Categories.currentCategory = category;
+
+        if (languageChanged || categoryChanged || categoriesChanged) Categories.render();
+        if (languageChanged || categoryChanged || shortcutsChanged || (widgetsChanged && !singleCard)) {
+            Shortcuts.render();
+        } else if (widgetsChanged) {
+            Shortcuts.updateWidgetCard(Shortcuts.widgets.find(w => w.id === widgetId));
+        }
     },
 
     /**
@@ -122,11 +170,8 @@ const App = {
         const editItem = getEl('editItem');
         const deleteItem = getEl('deleteItem');
         const sidebar = getEl('sidebar');
-        const showSidebarCheckbox = getEl('showSidebar');
-        const t = (key, fallback) => window.I18N ? I18N.t(key) : fallback;
-        const getContextTarget = () => Categories.contextTarget || Shortcuts.contextTarget;
-        const saveSettings = () => Storage.saveSettings(Settings.settings);
         const hideMenus = () => {
+            this.contextTarget = null;
             searchEngineDropdown?.classList.remove('show');
             contextMenu?.classList.remove('show');
         };
@@ -165,27 +210,22 @@ const App = {
             const option = e.target.closest('.search-engine-option');
             if (!option) return;
             const engine = option.dataset.engine;
-            Settings.settings.searchEngine = engine;
-            await saveSettings();
-            Settings.updateSearchEngineIcon();
+            await Settings.change({ searchEngine: engine });
             searchEngineDropdown.classList.remove('show');
         });
 
         // 切换侧边栏
         toggleSidebar?.addEventListener('click', async () => {
-            const isCollapsed = sidebar.classList.toggle('collapsed');
-            toggleSidebar.title = isCollapsed ? t('toggleSidebarExpand', '展开侧边栏') : t('toggleSidebarCollapse', '收起侧边栏');
-            Settings.settings.showSidebar = !isCollapsed;
-            await saveSettings();
-            showSidebarCheckbox.checked = !isCollapsed;
+            await Settings.change({ showSidebar: sidebar.classList.contains('collapsed') });
         });
 
         // 点击其他地方关闭下拉菜单和右键菜单
         document.addEventListener('click', hideMenus);
+        document.addEventListener('contextmenu', hideMenus, true);
 
         // 右键菜单处理
         editItem?.addEventListener('click', () => {
-            const target = getContextTarget();
+            const target = this.contextTarget;
             if (target) {
                 if (target.type === 'category') {
                     Categories.edit(target.id);
@@ -199,7 +239,7 @@ const App = {
         });
 
         deleteItem?.addEventListener('click', () => {
-            const target = getContextTarget();
+            const target = this.contextTarget;
             if (target) {
                 if (target.type === 'category') {
                     Categories.delete(target.id);
@@ -239,7 +279,8 @@ const App = {
     /**
      * 显示右键菜单
      */
-    showContextMenu(x, y) {
+    showContextMenu(x, y, target) {
+        this.contextTarget = target;
         const contextMenu = document.getElementById('contextMenu');
 
         // 确保菜单不超出视口

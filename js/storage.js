@@ -13,22 +13,40 @@ const LOCAL_FALLBACK_KEYS = {
 };
 
 const hasChromeStorage = () => typeof chrome !== 'undefined' && !!chrome?.storage?.local;
-const readLocalJson = (key, fallbackValue) => JSON.parse(localStorage.getItem(key)) || fallbackValue;
 
-const saveValue = (key, value) => new Promise((resolve) => {
-  if (hasChromeStorage()) {
-    chrome.storage.local.set({ [key]: value }, resolve);
-    return;
-  }
+const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value);
+const isText = value => typeof value === 'string' && !!value.trim();
 
-  const localKey = LOCAL_FALLBACK_KEYS[key];
-  if (key === 'currentCategory') {
-    localStorage.setItem(localKey, value);
-  } else {
-    localStorage.setItem(localKey, JSON.stringify(value));
+function validList(items, validate) {
+  if (!Array.isArray(items)) return false;
+  const ids = new Set();
+  return items.every(item => {
+    if (!isRecord(item) || !isText(item.id) || ids.has(item.id)) return false;
+    ids.add(item.id);
+    return validate(item);
+  });
+}
+
+function validWidget(widget) {
+  if (widget.title != null && typeof widget.title !== 'string') return false;
+  if (widget.size != null && ![4, 8, '4', '8'].includes(widget.size)) return false;
+  const data = widget.data;
+  if (!isRecord(data)) return false;
+  switch (widget.type) {
+    case 'note':
+      return typeof data.content === 'string' && (data.pinned == null || typeof data.pinned === 'boolean');
+    case 'calendar':
+      return true;
+    case 'todo':
+      return validList(data.items, item => isText(item.text) && typeof item.done === 'boolean'
+        && (item.scope == null || ['today', 'week'].includes(item.scope)));
+    case 'weather':
+      return isText(data.city) && (data.last == null || Number.isFinite(data.last.temp))
+        && (data.lastFetched == null || Number.isFinite(data.lastFetched));
+    default:
+      return false;
   }
-  resolve();
-});
+}
 
 const Storage = {
   // 默认数据
@@ -54,71 +72,120 @@ const Storage = {
       { id: '4', name: 'Twitter', url: 'https://twitter.com', icon: 'builtin:x', categoryId: 'home' },
       { id: '5', name: '知乎', url: 'https://www.zhihu.com', icon: 'builtin:zhihu', categoryId: 'home' },
       { id: '6', name: '哔哩哔哩', url: 'https://www.bilibili.com', icon: 'builtin:bilibili', categoryId: 'home' }
-    ],
+    ].map((shortcut, order) => ({ ...shortcut, order })),
     widgets: [],
     currentCategory: 'home'
   },
 
-  /**
-   * 获取所有数据
-   */
+  isValidData(data) {
+    if (!isRecord(data) || !isRecord(data.settings)) return false;
+    for (const [key, value] of Object.entries(this.defaults.settings)) {
+      if (key in data.settings && typeof data.settings[key] !== typeof value) return false;
+    }
+    if (!validList(data.categories, cat => isText(cat.name) && typeof cat.icon === 'string'
+      && (cat.id === 'home' ? cat.isDefault === true : !cat.isDefault))) return false;
+    const categories = new Set(data.categories.map(cat => cat.id));
+    const validItem = item => categories.has(item.categoryId) && (item.order == null || Number.isFinite(item.order));
+    return categories.has('home') && categories.has(data.currentCategory)
+      && validList(data.shortcuts, s => validItem(s) && isText(s.name) && isText(s.url)
+        && (s.icon == null || typeof s.icon === 'string'))
+      && validList(data.widgets, w => validItem(w) && validWidget(w));
+  },
+
   async getAll() {
-    return new Promise((resolve) => {
-      if (hasChromeStorage()) {
-        chrome.storage.local.get(STORAGE_KEYS, (result) => {
-          resolve({
-            settings: result.settings || this.defaults.settings,
-            categories: result.categories || this.defaults.categories,
-            shortcuts: result.shortcuts || this.defaults.shortcuts,
-            widgets: result.widgets || this.defaults.widgets,
-            currentCategory: result.currentCategory || this.defaults.currentCategory
-          });
-        });
-      } else {
-        // 本地开发模式，使用 localStorage
-        const settings = readLocalJson(LOCAL_FALLBACK_KEYS.settings, this.defaults.settings);
-        const categories = readLocalJson(LOCAL_FALLBACK_KEYS.categories, this.defaults.categories);
-        const shortcuts = readLocalJson(LOCAL_FALLBACK_KEYS.shortcuts, this.defaults.shortcuts);
-        const widgets = readLocalJson(LOCAL_FALLBACK_KEYS.widgets, this.defaults.widgets);
-        const currentCategory = localStorage.getItem(LOCAL_FALLBACK_KEYS.currentCategory) || this.defaults.currentCategory;
-        resolve({ settings, categories, shortcuts, widgets, currentCategory });
+    const data = structuredClone(this.defaults);
+    if (hasChromeStorage()) {
+      Object.assign(data, await chrome.storage.local.get(STORAGE_KEYS));
+    } else {
+      for (const key of STORAGE_KEYS) {
+        const raw = localStorage.getItem(LOCAL_FALLBACK_KEYS[key]);
+        if (raw !== null) data[key] = key === 'currentCategory' ? raw : JSON.parse(raw);
       }
+    }
+    // 兼容旧版本缺少的设置和已删除的当前分类，读取时不覆盖原始数据。
+    if (isRecord(data.settings)) data.settings = { ...this.defaults.settings, ...data.settings };
+    if (!Array.isArray(data.categories) || !data.categories.some(c => c?.id === data.currentCategory)) {
+      data.currentCategory = 'home';
+    }
+    if (!this.isValidData(data)) throw new Error('Invalid MyTab data');
+    const items = [...data.shortcuts, ...data.widgets];
+    const next = new Map();
+    for (const { categoryId, order } of items) {
+      if (Number.isFinite(order)) next.set(categoryId, Math.max(next.get(categoryId) || 0, order + 1));
+    }
+    for (const item of items) {
+      if (Number.isFinite(item.order)) continue;
+      item.order = next.get(item.categoryId) || 0;
+      next.set(item.categoryId, item.order + 1);
+    }
+    return data;
+  },
+
+  nextOrder(data, categoryId) {
+    let next = 0;
+    for (const item of [...data.shortcuts, ...data.widgets]) {
+      if (item.categoryId === categoryId && Number.isFinite(item.order)) next = Math.max(next, item.order + 1);
+    }
+    return next;
+  },
+
+  // 扩展弹窗和所有新标签页共用同一把锁。持锁期间读取最新快照并应用本次操作。
+  async withLock(task) {
+    return navigator.locks.request('mytab-data', task);
+  },
+
+  async update(keys, change) {
+    return this.withLock(async () => {
+      const data = await this.getAll();
+      if (change(data) === false) return null;
+      const values = Object.fromEntries(keys.map(key => [key, data[key]]));
+      await this.write(values);
+      return data;
     });
   },
 
-  /**
-   * 保存设置
-   */
-  async saveSettings(settings) {
-    return saveValue('settings', settings);
+  // 仅在持有写锁时调用。MV3 Promise 接口会将配额等错误传给调用方。
+  async write(values) {
+    if (hasChromeStorage()) {
+      await chrome.storage.local.set(values);
+      return;
+    }
+    // 本地预览环境没有批量写入，发生异常时撤销已经写入的键。
+    const undo = [];
+    try {
+      for (const [key, value] of Object.entries(values)) {
+        const localKey = LOCAL_FALLBACK_KEYS[key];
+        const previous = localStorage.getItem(localKey);
+        localStorage.setItem(localKey, key === 'currentCategory' ? value : JSON.stringify(value));
+        undo.push([localKey, previous]);
+      }
+    } catch (error) {
+      for (const [key, previous] of undo.reverse()) {
+        if (previous === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, previous);
+      }
+      throw error;
+    }
   },
 
-  /**
-   * 保存分类
-   */
-  async saveCategories(categories) {
-    return saveValue('categories', categories);
-  },
-
-  /**
-   * 保存快捷方式
-   */
-  async saveShortcuts(shortcuts) {
-    return saveValue('shortcuts', shortcuts);
-  },
-
-  /**
-   * 保存小组件
-   */
-  async saveWidgets(widgets) {
-    return saveValue('widgets', widgets);
-  },
-
-  /**
-   * 保存当前分类
-   */
-  async saveCurrentCategory(categoryId) {
-    return saveValue('currentCategory', categoryId);
+  watch(refresh) {
+    // 等待本次写入完成后再同步，合并同一批次的多条 storage 事件。
+    let timer;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => this.withLock(async () => refresh(await this.getAll()))
+        .catch(error => console.warn('MyTab refresh failed', error)), 0);
+    };
+    if (hasChromeStorage()) {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && STORAGE_KEYS.some(key => key in changes && key !== 'currentCategory')) schedule();
+      });
+    } else {
+      window.addEventListener('storage', event => {
+        if (Object.values(LOCAL_FALLBACK_KEYS).includes(event.key)) schedule();
+      });
+    }
+    window.addEventListener('pageshow', event => { if (event.persisted) schedule(); });
   },
 
   /**

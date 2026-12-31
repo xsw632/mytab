@@ -5,7 +5,6 @@
 const Shortcuts = {
     shortcuts: [],
     widgets: [],
-    contextTarget: null,
     isSaving: false,
     isRendering: false,
     renderPending: false,
@@ -13,6 +12,7 @@ const Shortcuts = {
     iconCandidateRequestId: 0,
     draggingItem: null,
     weatherCache: new Map(),
+    weatherRequests: new Map(),
     activeAddTab: 'shortcut',
     gridDnDBound: false,
     emojis: {
@@ -29,54 +29,8 @@ const Shortcuts = {
         data = data || await Storage.getAll();
         this.shortcuts = data.shortcuts;
         this.widgets = data.widgets || [];
-        const changed = this.ensureItemOrder();
-        if (changed) {
-            await Promise.all([
-                Storage.saveShortcuts(this.shortcuts),
-                Storage.saveWidgets(this.widgets)
-            ]);
-        }
-        // Ensure DB is ready before render if possible
-        if (window.ImageDB) await ImageDB.init();
         await this.render();
         this.bindEvents();
-    },
-
-    ensureItemOrder() {
-        let changed = false;
-
-        const ensureOrders = (items) => {
-            const byCategory = new Map();
-            items.forEach(item => {
-                const categoryId = item.categoryId || 'home';
-                if (!byCategory.has(categoryId)) byCategory.set(categoryId, []);
-                byCategory.get(categoryId).push(item);
-            });
-
-            for (const list of byCategory.values()) {
-                const ordered = list.filter(i => Number.isFinite(i.order));
-                const unordered = list.filter(i => !Number.isFinite(i.order));
-                if (!unordered.length) continue;
-
-                if (!ordered.length) {
-                    list.forEach((item, index) => {
-                        item.order = index;
-                        changed = true;
-                    });
-                    continue;
-                }
-
-                let next = Math.max(...ordered.map(i => i.order)) + 1;
-                unordered.forEach(item => {
-                    item.order = next++;
-                    changed = true;
-                });
-            }
-        };
-
-        ensureOrders(this.shortcuts);
-        ensureOrders(this.widgets);
-        return changed;
     },
 
     /**
@@ -157,29 +111,19 @@ const Shortcuts = {
      */
     getCurrentShortcuts() {
         return this.shortcuts
-            .filter(s => s.categoryId === Categories.currentCategory)
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+            .filter(s => s.categoryId === Categories.currentCategory);
     },
 
     getCurrentWidgets() {
         return this.widgets
-            .filter(w => w.categoryId === Categories.currentCategory)
-            .sort((a, b) => {
-                const pinnedA = wIsPinned(a) ? 1 : 0;
-                const pinnedB = wIsPinned(b) ? 1 : 0;
-                if (pinnedA !== pinnedB) return pinnedB - pinnedA;
-                return (a.order ?? 0) - (b.order ?? 0);
-            });
-
-        function wIsPinned(widget) {
-            return widget?.type === 'note' && widget?.data?.pinned === true;
-        }
+            .filter(w => w.categoryId === Categories.currentCategory);
     },
 
-    getCurrentItems() {
-        const shortcuts = this.getCurrentShortcuts().map(s => ({ kind: 'shortcut', item: s }));
-        const widgets = this.getCurrentWidgets().map(w => ({ kind: 'widget', item: w }));
-        const merged = [...shortcuts, ...widgets];
+    getCurrentItems(shortcuts = this.getCurrentShortcuts(), widgets = this.getCurrentWidgets()) {
+        const merged = [
+            ...shortcuts.map(s => ({ kind: 'shortcut', item: s })),
+            ...widgets.map(w => ({ kind: 'widget', item: w }))
+        ];
         merged.sort((a, b) => {
             const isPinned = (entry) => entry.kind === 'widget' && entry.item?.type === 'note' && entry.item?.data?.pinned === true;
             const pinnedA = isPinned(a) ? 1 : 0;
@@ -225,11 +169,10 @@ const Shortcuts = {
 
         const shortcuts = this.getCurrentShortcuts();
         const widgets = this.getCurrentWidgets();
-        const items = this.getCurrentItems();
+        const items = this.getCurrentItems(shortcuts, widgets);
 
         // 1. Pre-resolve cached icons - 使用 findCachedIcon 尝试多种 key 格式
-        const cachedIcons = {};
-        let needsSave = false;
+        const cachedIcons = Object.create(null);
 
         if (window.ImageDB) {
             // 确保 ImageDB 初始化完成
@@ -246,26 +189,12 @@ const Shortcuts = {
                     // 使用 findCachedIcon 尝试多种 key
                     const result = await this.findCachedIcon(s);
                     if (result) {
-                        const blob = result.blob || result;
-                        cachedIcons[s.id] = ImageDB.getObjectUrl(result.key || cacheKey, blob);
-                        if (!s.iconCached) {
-                            s.iconCached = true;
-                            needsSave = true;
-                            console.log(`[Shortcuts] Marked ${s.name} as cached`);
-                        }
-                    } else if (s.iconCached) {
-                        s.iconCached = false;
-                        needsSave = true;
-                        console.log(`[Shortcuts] Cache missing for ${s.name}, cleared flag`);
+                        cachedIcons[s.id] = ImageDB.getObjectUrl(result.key, result.blob);
                     }
                 } catch (e) {
                     console.warn('[Shortcuts] Cache check failed for', s.name, e);
                 }
             }));
-
-            if (needsSave) {
-                await Storage.saveShortcuts(this.shortcuts);
-            }
         }
 
         // 2. Generate HTML with pre-resolved icons
@@ -276,9 +205,9 @@ const Shortcuts = {
                 return `
         <a class="shortcut-card" href="${this.escapeHtml(shortcut.url)}" 
            data-kind="shortcut"
-           data-id="${shortcut.id}" title="${this.escapeHtml(shortcut.name)}"
+           data-id="${this.escapeHtml(shortcut.id)}" title="${this.escapeHtml(shortcut.name)}"
            draggable="true">
-          <div class="shortcut-icon" id="icon-${shortcut.id}" data-rendering-finished="false">
+          <div class="shortcut-icon" id="icon-${this.escapeHtml(shortcut.id)}">
             ${iconHtml}
           </div>
           <span class="shortcut-name">${this.escapeHtml(shortcut.name)}</span>
@@ -304,17 +233,10 @@ const Shortcuts = {
 
         container.innerHTML = itemsHtml + addBtnHtml;
 
-        // 3. Mark as finished rendering to allow secondary cache logic if needed
-        container.querySelectorAll('.shortcut-icon').forEach(el => {
-            el.dataset.renderingFinished = 'true';
-        });
-
-        // Item/grid interactions are bound once in bindEvents()
-
-        // 4. 异步加载未缓存的图标（只在联网时；不 await，渲染锁只保护 DOM 重建，
+        // 3. 异步加载未缓存的图标（只在联网时；不 await，渲染锁只保护 DOM 重建，
         //    否则网络请求挂起期间切分类无法渲染）
         if (window.ImageDB && navigator.onLine) {
-            this.loadPendingIcons(shortcuts);
+            this.loadPendingIcons(items.filter(entry => entry.kind === 'shortcut').map(entry => entry.item));
         } else if (!navigator.onLine) {
             // 离线时，对未缓存的图标显示文字回退
             for (const shortcut of shortcuts) {
@@ -327,7 +249,7 @@ const Shortcuts = {
             }
         }
 
-        // 5. Widgets post-render (weather refresh)
+        // 4. Widgets post-render (weather refresh)
         if (navigator.onLine) {
             widgets
                 .filter(w => w.type === 'weather')
@@ -338,38 +260,25 @@ const Shortcuts = {
     },
 
     async reorderInCurrentCategory(dragKind, dragId, targetKind, targetId, isAfter = false) {
-        const items = this.getCurrentItems();
-        const draggedIndex = items.findIndex(x => x.kind === dragKind && x.item.id === dragId);
-        if (draggedIndex === -1) return;
-
-        const dragged = items.splice(draggedIndex, 1)[0];
-
-        let insertIndex = items.length;
-        if (targetId) {
-            const targetIndex = items.findIndex(x => x.kind === targetKind && x.item.id === targetId);
-            if (targetIndex !== -1) insertIndex = targetIndex + (isAfter ? 1 : 0);
-        }
-
-        items.splice(insertIndex, 0, dragged);
-
-        // Assign new order in current category (keep pinned notes pinned via sort rules)
-        items.forEach((entry, index) => {
-            entry.item.order = index;
-            if (entry.kind === 'shortcut') {
-                const s = this.shortcuts.find(x => x.id === entry.item.id);
-                if (s) s.order = index;
-            } else {
-                const w = this.widgets.find(x => x.id === entry.item.id);
-                if (w) w.order = index;
+        if (dragKind === targetKind && dragId === targetId) return;
+        const categoryId = Categories.currentCategory;
+        await App.commit(['shortcuts', 'widgets'], data => {
+            const items = this.getCurrentItems(
+                data.shortcuts.filter(s => s.categoryId === categoryId),
+                data.widgets.filter(w => w.categoryId === categoryId)
+            );
+            const index = items.findIndex(x => x.kind === dragKind && x.item.id === dragId);
+            if (index === -1) return false;
+            const [dragged] = items.splice(index, 1);
+            let target = items.length;
+            if (targetId) {
+                target = items.findIndex(x => x.kind === targetKind && x.item.id === targetId);
+                if (target === -1) return false;
+                if (isAfter) target++;
             }
+            items.splice(target, 0, dragged);
+            items.forEach(({ item }, order) => { item.order = order; });
         });
-
-        await Promise.all([
-            Storage.saveShortcuts(this.shortcuts),
-            Storage.saveWidgets(this.widgets)
-        ]);
-
-        await this.render();
     },
 
     /**
@@ -399,12 +308,6 @@ const Shortcuts = {
         };
 
         Promise.all(Array.from({ length: Math.min(3, queue.length) }, () => worker()))
-            .then(() => {
-                // 队列被新一轮作废时不保存，缓存标记交给新一轮队列结束时统一保存
-                if (generation === this.iconLoadGeneration) {
-                    return Storage.saveShortcuts(this.shortcuts);
-                }
-            })
             .catch(e => console.warn('[Shortcuts] Icon load queue failed:', e));
     },
 
@@ -474,7 +377,6 @@ const Shortcuts = {
             if (!blob.size || blob.type.startsWith('text/')) return false;
 
             await ImageDB.saveImage(url, blob);
-            shortcut.iconCached = true;
             img.src = ImageDB.getObjectUrl(url, blob);
             img.dataset.cached = 'true';
             delete img.dataset.needFetch;
@@ -627,26 +529,32 @@ const Shortcuts = {
         input.focus();
 
         let finished = false;
-        const finish = (commit) => {
+        const finish = async (commit) => {
             if (finished) return;
             finished = true;
             const text = input.value.trim();
-            input.remove();
-            if (!commit || !text) return;
+            if (!commit || !text) {
+                input.remove();
+                return;
+            }
 
-            if (!widget.data) widget.data = { items: [] };
-            if (!Array.isArray(widget.data.items)) widget.data.items = [];
-            widget.data.items.push({
-                id: Storage.generateId(),
-                text,
-                done: false,
-                scope
-            });
-            Storage.saveWidgets(this.widgets).then(() => this.updateWidgetCard(widget));
+            const saved = await App.commit(['widgets'], data => {
+                const todo = data.widgets.find(w => w.id === widget.id && w.type === 'todo');
+                if (!todo) throw new Error('Todo unavailable');
+                todo.data.items.push({ id: Storage.generateId(), text, done: false, scope });
+            }, { widgetId: widget.id });
+            if (!saved) {
+                finished = false;
+                input.focus();
+            } else {
+                const next = document.querySelector(`.widget-card[data-id="${CSS.escape(widget.id)}"] .todo-list`);
+                if (next) next.scrollTop = next.scrollHeight;
+            }
         };
 
         input.addEventListener('keydown', (e) => {
             e.stopPropagation();
+            if (e.isComposing) return;
             if (e.key === 'Enter') {
                 finish(true);
             } else if (e.key === 'Escape') {
@@ -693,7 +601,11 @@ const Shortcuts = {
         const tmp = document.createElement('div');
         tmp.innerHTML = this.getWidgetCardHtml(widget);
         const next = tmp.firstElementChild;
-        if (next) card.replaceWith(next);
+        if (next) {
+            const scrollTop = card.querySelector('.todo-list')?.scrollTop;
+            card.replaceWith(next);
+            if (scrollTop) next.querySelector('.todo-list').scrollTop = scrollTop;
+        }
     },
 
     getWidgetDisplayV2(widget) {
@@ -720,11 +632,11 @@ const Shortcuts = {
                     <div class="todo-list">
                       <div class="todo-group" data-scope="today">
                         <div class="todo-title">${this.escapeHtml(t('todoToday', '今天'))}</div>
-                        ${today.slice(0, 4).map(renderTodoItem).join('') || `<div class="todo-empty">${this.escapeHtml(t('todoNone', '暂无'))}</div>`}
+                        ${today.map(renderTodoItem).join('') || `<div class="todo-empty">${this.escapeHtml(t('todoNone', '暂无'))}</div>`}
                       </div>
                       <div class="todo-group" data-scope="week">
                         <div class="todo-title">${this.escapeHtml(t('todoWeek', '本周'))}</div>
-                        ${week.slice(0, 4).map(renderTodoItem).join('') || `<div class="todo-empty">${this.escapeHtml(t('todoNone', '暂无'))}</div>`}
+                        ${week.map(renderTodoItem).join('') || `<div class="todo-empty">${this.escapeHtml(t('todoNone', '暂无'))}</div>`}
                       </div>
                     </div>
                     <div class="todo-actions">
@@ -751,7 +663,7 @@ const Shortcuts = {
             while (cells.length % 7 !== 0) cells.push('');
 
             const gridHtml = `
-              <div class="cal-grid">
+              <div class="cal-grid" style="--weeks:${cells.length / 7}">
                 ${weekHeaders.map(w => `<div class="cal-head">${w}</div>`).join('')}
                 ${cells.map(v => {
                     if (!v) return `<div class="cal-cell empty"></div>`;
@@ -823,18 +735,6 @@ const Shortcuts = {
         return t('widgetDefaultNote', '便签');
     },
 
-    getNextOrderForCategory(categoryId) {
-        const orders = [];
-        this.shortcuts.forEach(s => {
-            if (s.categoryId === categoryId && Number.isFinite(s.order)) orders.push(s.order);
-        });
-        this.widgets.forEach(w => {
-            if (w.categoryId === categoryId && Number.isFinite(w.order)) orders.push(w.order);
-        });
-        if (!orders.length) return 0;
-        return Math.max(...orders) + 1;
-    },
-
     renderSimpleMarkdown(text) {
         const escaped = this.escapeHtml(text || '');
         return escaped
@@ -849,32 +749,31 @@ const Shortcuts = {
         const city = (widget?.data?.city || '').trim();
         if (!city) return;
 
-        if (!widget.data) widget.data = {};
-        const lastFetched = widget.data.lastFetched;
-        const isFresh = Number.isFinite(lastFetched) && (Date.now() - lastFetched) < 30 * 60 * 1000;
-        if (!force && isFresh) return;
+        const ttl = 30 * 60 * 1000;
+        if (!force && Date.now() - widget.data.lastFetched < ttl) return;
+        if (this.weatherRequests.get(widget.id)?.city === city) return;
 
-        const cached = this.weatherCache.get(city);
-        if (!force && cached && (Date.now() - cached.fetchedAt) < 30 * 60 * 1000) {
-            widget.data.last = cached.last;
-            widget.data.lastFetched = cached.fetchedAt;
-            await Storage.saveWidgets(this.widgets);
-            this.updateWidgetCard(widget);
-            return;
-        }
-
+        const request = { city };
+        this.weatherRequests.set(widget.id, request);
         try {
-            const weather = await this.fetchWeatherByCity(city);
-            if (!weather) return;
-
-            widget.data.last = weather.last;
-            widget.data.lastFetched = weather.fetchedAt;
+            const cached = this.weatherCache.get(city);
+            const weather = !force && cached && Date.now() - cached.fetchedAt < ttl
+                ? cached : await this.fetchWeatherByCity(city);
+            if (!weather || this.weatherRequests.get(widget.id) !== request) return;
             this.weatherCache.set(city, weather);
 
-            await Storage.saveWidgets(this.widgets);
-            this.updateWidgetCard(widget);
-        } catch (e) {
-            console.warn('[Widgets] Weather fetch failed:', e?.message || e);
+            // 请求期间可能已在本页或其他页更换城市、删除组件或重新导入数据。
+            await App.commit(['widgets'], data => {
+                const current = data.widgets.find(w => w.id === widget.id && w.type === 'weather');
+                if (!current || current.data.city.trim() !== city || this.weatherRequests.get(widget.id) !== request
+                    || current.data.lastFetched > weather.fetchedAt) return false;
+                current.data.last = weather.last;
+                current.data.lastFetched = weather.fetchedAt;
+            }, { widgetId: widget.id, background: true });
+        } catch (error) {
+            console.warn('[Widgets] Weather fetch failed:', error);
+        } finally {
+            if (this.weatherRequests.get(widget.id) === request) this.weatherRequests.delete(widget.id);
         }
     },
 
@@ -957,10 +856,17 @@ const Shortcuts = {
         // Icon options switching
         iconOptions.forEach(option => {
             option.addEventListener('click', () => {
+                const previous = document.querySelector('.icon-option.active')?.dataset.type;
+                const type = option.dataset.type;
+                if (previous !== type || type === 'auto') {
+                    this.iconCandidateRequestId++;
+                    iconInput.value = type === 'builtin' ? option.dataset.icon : '';
+                    iconCandidates.replaceChildren();
+                    iconCandidates.style.display = 'none';
+                }
                 iconOptions.forEach(opt => opt.classList.remove('active'));
                 option.classList.add('active');
 
-                const type = option.getAttribute('data-type');
                 iconInput.style.display = (type === 'custom' || type === 'emoji') ? 'block' : 'none';
                 emojiPicker.style.display = (type === 'emoji') ? 'block' : 'none';
 
@@ -987,8 +893,16 @@ const Shortcuts = {
             });
         });
 
-        // URL input change to trigger icon candidates
+        // 地址变动后作废旧候选。点击保存时跳过展开操作，避免失焦使按钮移动。
+        shortcutUrlInput?.addEventListener('input', () => {
+            this.iconCandidateRequestId++;
+            if (document.querySelector('.icon-option.active')?.dataset.type !== 'auto') return;
+            iconInput.value = '';
+            iconCandidates.replaceChildren();
+            iconCandidates.style.display = 'none';
+        });
         shortcutUrlInput?.addEventListener('blur', (e) => {
+            if (e.relatedTarget?.closest('button, .icon-option')) return;
             const activeOption = document.querySelector('.icon-option.active');
             if (activeOption && activeOption.dataset.type === 'auto') {
                 const url = e.target.value.trim();
@@ -1017,6 +931,7 @@ const Shortcuts = {
             if (file) {
                 const reader = new FileReader();
                 reader.onload = (event) => {
+                    if (uploadInput.files[0] !== file || !document.querySelector('.icon-option.active[data-type="upload"]')) return;
                     if (previewImg) previewImg.src = event.target.result;
                     if (uploadPreview) uploadPreview.style.display = 'flex';
                 };
@@ -1025,7 +940,8 @@ const Shortcuts = {
         });
 
         removeUpload?.addEventListener('click', () => {
-            if (uploadInput) uploadInput.value = '';
+            uploadInput.value = '';
+            uploadInput.dataset.keep = 'false';
             if (uploadPreview) uploadPreview.style.display = 'none';
             if (previewImg) previewImg.src = '';
         });
@@ -1077,7 +993,7 @@ const Shortcuts = {
                 return;
             }
 
-            if (e.target.closest('.widget-todo-toggle')) {
+            if (e.target.closest('.todo-item')) {
                 return;
             }
 
@@ -1100,14 +1016,15 @@ const Shortcuts = {
 
             const widgetId = checkbox.dataset.widget;
             const itemId = checkbox.dataset.item;
-            const widget = this.widgets.find(w => w.id === widgetId);
-            if (!widget || widget.type !== 'todo' || !Array.isArray(widget.data?.items)) return;
-
-            const item = widget.data.items.find(i => i.id === itemId);
-            if (!item) return;
-            item.done = checkbox.checked;
-
-            Storage.saveWidgets(this.widgets).then(() => this.updateWidgetCard(widget));
+            const checked = checkbox.checked;
+            App.commit(['widgets'], data => {
+                const widget = data.widgets.find(w => w.id === widgetId && w.type === 'todo');
+                const item = widget?.data.items.find(i => i.id === itemId);
+                if (!item) throw new Error('Todo unavailable');
+                item.done = checked;
+            }, { widgetId }).then(saved => {
+                if (!saved) checkbox.checked = !checked;
+            });
         });
 
         // Close Modal
@@ -1129,11 +1046,10 @@ const Shortcuts = {
                 const card = e.target.closest('.shortcut-card:not(.btn-add-shortcut)');
                 if (card) {
                     e.preventDefault();
-                    this.contextTarget = {
+                    App.showContextMenu(e.clientX, e.clientY, {
                         type: (card.dataset.kind === 'widget') ? 'widget' : 'shortcut',
                         id: card.dataset.id
-                    };
-                    App.showContextMenu(e.clientX, e.clientY);
+                    });
                 }
             });
         }
@@ -1349,8 +1265,10 @@ const Shortcuts = {
             const activeOption = document.querySelector('.icon-option.active');
             const type = activeOption ? activeOption.dataset.type : 'auto';
 
-            let icon = iconInput.value.trim();
-            if (type === 'auto' && !icon) icon = 'auto';
+            const id = idInput.value;
+            const categoryId = Categories.currentCategory;
+            let icon = iconInput.value.trim() || 'auto';
+            let uploadedKey;
 
             if (!name) {
                 nameInput.focus();
@@ -1362,71 +1280,62 @@ const Shortcuts = {
                 return;
             }
 
-            if (!url.startsWith('http://') && !url.startsWith('https://')) {
-                url = 'https://' + url;
+            if (!/^(https?|file):\/\//i.test(url)) url = 'https://' + url;
+            try {
+                new URL(url);
+            } catch {
+                urlInput.focus();
+                return;
             }
-
-            let iconCached = type === 'upload' || (type === 'auto' && icon && icon !== 'auto');
 
             if (type === 'upload' && uploadInput?.files[0]) {
                 const file = uploadInput.files[0];
                 console.log(`[Shortcuts] User selected file to upload: ${file.name}, size: ${file.size}, type: ${file.type}`);
-                const iconId = `local-${Date.now()}`;
+                const iconId = 'local-' + Storage.generateId();
                 try {
-                    await ImageDB.saveImage(iconId, file);
+                    const preview = new Image();
+                    preview.src = URL.createObjectURL(file);
+                    try {
+                        if (!file.type.startsWith('image/')) throw new Error('Invalid image');
+                        await preview.decode();
+                        await ImageDB.saveImage(iconId, file);
+                    } finally {
+                        URL.revokeObjectURL(preview.src);
+                    }
                     console.log(`[Shortcuts] Saved local icon as ${iconId}`);
                     icon = iconId;
+                    uploadedKey = iconId;
                 } catch (e) {
                     console.error('[Shortcuts] Failed to save local icon:', e);
                     alert(window.I18N ? I18N.t('saveImageFailed') : '保存图片失败，请重试');
                     return;
                 }
-            } else if (type === 'upload') {
-                const id = idInput.value;
+            }
+            let obsoleteKey;
+            const saved = await App.commit(['shortcuts'], data => {
                 if (id) {
-                    const existing = this.shortcuts.find(s => s.id === id);
-                    if (existing && existing.icon.startsWith('local-')) {
+                    const existing = data.shortcuts.find(s => s.id === id);
+                    if (!existing) throw new Error('Shortcut unavailable');
+                    if (type === 'upload' && !uploadedKey && uploadInput.dataset.keep === 'true') {
                         icon = existing.icon;
                     }
-                }
-            }
-
-            if (type === 'emoji') iconCached = true;
-
-            if (idInput.value) {
-                const index = this.shortcuts.findIndex(s => s.id === idInput.value);
-                if (index !== -1) {
-                    const existing = this.shortcuts[index];
                     const oldIcon = existing.icon;
-                    if (oldIcon.startsWith('local-') && oldIcon !== icon) {
-                        ImageDB.deleteImage(oldIcon).catch(console.error);
+                    Object.assign(existing, { name, url, icon });
+                    if (oldIcon?.startsWith('local-') && !data.shortcuts.some(s => s.icon === oldIcon)) {
+                        obsoleteKey = oldIcon;
                     }
-
-                    if ((type === 'auto' || type === 'custom') && oldIcon === icon && existing.url === url) {
-                        iconCached = existing.iconCached === true;
-                    }
-
-                    existing.name = name;
-                    existing.url = url;
-                    existing.icon = icon;
-                    existing.iconCached = iconCached;
+                } else {
+                    if (!data.categories.some(c => c.id === categoryId)) throw new Error('Category unavailable');
+                    data.shortcuts.push({
+                        id: Storage.generateId(), name, url, icon, categoryId,
+                        order: Storage.nextOrder(data, categoryId)
+                    });
                 }
-            } else {
-                const order = this.getNextOrderForCategory(Categories.currentCategory);
-                this.shortcuts.push({
-                    id: Storage.generateId(),
-                    name,
-                    url,
-                    icon,
-                    iconCached,
-                    order,
-                    categoryId: Categories.currentCategory
-                });
-            }
-
-            await Storage.saveShortcuts(this.shortcuts);
-            this.render();
-            this.hideModal();
+            });
+            // 等快捷方式持久化成功后再删除旧图。保存失败只回收刚上传的文件。
+            const unused = saved ? obsoleteKey : uploadedKey;
+            if (unused) ImageDB.deleteImage(unused).catch(console.error);
+            if (saved) this.hideModal();
         } finally {
             this.isSaving = false;
             if (saveBtn) saveBtn.disabled = false;
@@ -1447,9 +1356,9 @@ const Shortcuts = {
         const shortcut = this.shortcuts.find(s => s.id === id);
         const msg = window.I18N ? I18N.format('confirmDeleteShortcut', { name: shortcut?.name || '' }) : `确定要删除 "${shortcut?.name}" 吗？`;
         if (confirm(msg)) {
-            this.shortcuts = this.shortcuts.filter(s => s.id !== id);
-            await Storage.saveShortcuts(this.shortcuts);
-            this.render();
+            await App.commit(['shortcuts'], data => {
+                data.shortcuts = data.shortcuts.filter(s => s.id !== id);
+            });
         }
     },
 
@@ -1458,9 +1367,9 @@ const Shortcuts = {
         const widgetName = widget?.title || (window.I18N ? I18N.t('widgetDefaultNote') : '小组件');
         const msg = window.I18N ? I18N.format('confirmDeleteWidget', { name: widgetName }) : `确定要删除 "${widget?.title || '小组件'}" 吗？`;
         if (confirm(msg)) {
-            this.widgets = this.widgets.filter(w => w.id !== id);
-            await Storage.saveWidgets(this.widgets);
-            this.render();
+            await App.commit(['widgets'], data => {
+                data.widgets = data.widgets.filter(w => w.id !== id);
+            });
         }
     },
 
@@ -1512,54 +1421,27 @@ const Shortcuts = {
                 };
             }
 
-            if (idInput?.value) {
-                const index = this.widgets.findIndex(w => w.id === idInput.value);
-                if (index !== -1) {
-                    const existing = this.widgets[index];
-
-                    if (existing.type === type) {
-                        if (type === 'todo' || type === 'calendar') {
-                            data = existing.data || data;
-                        }
-                        if (type === 'weather') {
-                            const nextCity = data.city || '';
-                            const oldCity = existing.data?.city || '';
-                            data.last = existing.data?.last || null;
-                            data.lastFetched = existing.data?.lastFetched || null;
-                            if (nextCity && oldCity && nextCity !== oldCity) {
-                                data.last = null;
-                                data.lastFetched = null;
-                            }
-                        }
+            const id = idInput.value;
+            const categoryId = Categories.currentCategory;
+            const saved = await App.commit(['widgets'], latest => {
+                if (id) {
+                    const existing = latest.widgets.find(w => w.id === id);
+                    if (!existing) throw new Error('Widget unavailable');
+                    if (existing.type === type && (type === 'todo' ||
+                        (type === 'weather' && data.city === existing.data.city))) {
+                        data = existing.data;
                     }
-
-                    existing.type = type;
-                    existing.size = size;
-                    existing.title = title;
-                    existing.data = data;
+                    Object.assign(existing, { type, size, title, data });
+                } else {
+                    if (!latest.categories.some(c => c.id === categoryId)) throw new Error('Category unavailable');
+                    latest.widgets.push({
+                        id: Storage.generateId(), type, size, title, data, categoryId,
+                        order: Storage.nextOrder(latest, categoryId)
+                    });
                 }
-            } else {
-                const order = this.getNextOrderForCategory(Categories.currentCategory);
-                this.widgets.push({
-                    id: Storage.generateId(),
-                    type,
-                    size,
-                    title,
-                    data,
-                    order,
-                    categoryId: Categories.currentCategory
-                });
-            }
-
-            await Storage.saveWidgets(this.widgets);
-            await this.render();
-            this.hideModal();
-
-            // Best-effort: auto refresh weather after creation
-            if (type === 'weather') {
-                const widget = this.widgets.find(w => w.id === (idInput?.value || this.widgets[this.widgets.length - 1]?.id));
-                if (widget) this.maybeRefreshWeather(widget, true);
-            }
+            });
+            // 渲染时会自动刷新未缓存的天气。
+            if (saved) this.hideModal();
         } finally {
             this.isSaving = false;
             if (saveBtn) saveBtn.disabled = false;
@@ -1567,37 +1449,12 @@ const Shortcuts = {
     },
 
     async moveWidgetToCategory(widgetId, categoryId) {
-        const index = this.widgets.findIndex(w => w.id === widgetId);
-        if (index === -1) return;
-        if (this.widgets[index].categoryId === categoryId) return;
-
-        this.widgets[index].categoryId = categoryId;
-        this.widgets[index].order = this.getNextOrderForCategory(categoryId);
-        await Storage.saveWidgets(this.widgets);
-
-        this.render();
-        Categories.render();
-    },
-
-    async moveCategoryItemsToHome(categoryId) {
-        let changed = false;
-        this.shortcuts.forEach(s => {
-            if (s.categoryId === categoryId) {
-                s.categoryId = 'home';
-                changed = true;
-            }
+        await App.commit(['widgets'], data => {
+            const widget = data.widgets.find(w => w.id === widgetId);
+            if (!widget || widget.categoryId === categoryId || !data.categories.some(c => c.id === categoryId)) return false;
+            widget.order = Storage.nextOrder(data, categoryId);
+            widget.categoryId = categoryId;
         });
-        this.widgets.forEach(w => {
-            if (w.categoryId === categoryId) {
-                w.categoryId = 'home';
-                changed = true;
-            }
-        });
-        if (!changed) return;
-        await Promise.all([
-            Storage.saveShortcuts(this.shortcuts),
-            Storage.saveWidgets(this.widgets)
-        ]);
     },
 
     /**
@@ -1649,7 +1506,11 @@ const Shortcuts = {
         urlInput.value = '';
         iconInput.value = '';
         idInput.value = '';
-        if (uploadInput) uploadInput.value = '';
+        uploadInput.value = '';
+        uploadInput.dataset.keep = 'false';
+        this.iconCandidateRequestId++;
+        const builtinOption = document.querySelector('.icon-option[data-type="builtin"]');
+        builtinOption.hidden = true;
         if (uploadPreview) uploadPreview.style.display = 'none';
         if (previewImg) previewImg.src = '';
 
@@ -1702,7 +1563,13 @@ const Shortcuts = {
                 idInput.value = shortcut.id;
 
                 iconOptions.forEach(opt => opt.classList.remove('active'));
-                if (shortcut.icon === 'auto' || !shortcut.icon) {
+                if (shortcut.icon?.startsWith('builtin:')) {
+                    builtinOption.hidden = false;
+                    builtinOption.dataset.icon = shortcut.icon;
+                    builtinOption.querySelector('img').src = this.getBuiltinIconUrl(shortcut.icon);
+                    builtinOption.classList.add('active');
+                    iconInput.value = shortcut.icon;
+                } else if (shortcut.icon === 'auto' || !shortcut.icon) {
                     document.querySelector('.icon-option[data-type="auto"]').classList.add('active');
                     iconInput.style.display = 'none';
                     emojiPicker.style.display = 'none';
@@ -1712,13 +1579,16 @@ const Shortcuts = {
                     iconInput.style.display = 'block';
                     emojiPicker.style.display = 'none';
                 } else if (shortcut.icon.startsWith('local-')) {
+                    uploadInput.dataset.keep = 'true';
                     document.querySelector('.icon-option[data-type="upload"]').classList.add('active');
                     iconInput.style.display = 'none';
                     emojiPicker.style.display = 'none';
                     if (uploadPreview && previewImg) {
                         uploadPreview.style.display = 'flex';
                         ImageDB.getImage(shortcut.icon).then(blob => {
-                            if (blob) previewImg.src = ImageDB.getObjectUrl(shortcut.icon, blob);
+                            if (blob && idInput.value === id && uploadInput.dataset.keep === 'true' && !uploadInput.files.length) {
+                                previewImg.src = ImageDB.getObjectUrl(shortcut.icon, blob);
+                            }
                         });
                     }
                 } else {
@@ -1769,6 +1639,7 @@ const Shortcuts = {
      * 隐藏模态框
      */
     hideModal() {
+        this.iconCandidateRequestId++;
         const modal = document.getElementById('shortcutModal');
         modal.classList.remove('show');
     },

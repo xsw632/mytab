@@ -240,18 +240,21 @@
         <div class="form-group">
           <label data-i18n="icon">图标</label>
           <div class="icon-options">
-            <div class="icon-option active" data-type="auto">
+            <button type="button" class="icon-option" data-type="builtin" hidden>
+              <img width="18" height="18" alt=""> <span data-i18n="iconBuiltin">内置图标</span>
+            </button>
+            <button type="button" class="icon-option active" data-type="auto">
               <span>🔄 <span data-i18n="iconAuto">自动获取</span></span>
-            </div>
-            <div class="icon-option" data-type="custom">
+            </button>
+            <button type="button" class="icon-option" data-type="custom">
               <span>🔗 <span data-i18n="iconCustom">自定义URL</span></span>
-            </div>
-            <div class="icon-option" data-type="emoji">
+            </button>
+            <button type="button" class="icon-option" data-type="emoji">
               <span>😀 <span data-i18n="iconEmoji">表情符号</span></span>
-            </div>
-            <div class="icon-option" data-type="upload">
+            </button>
+            <button type="button" class="icon-option" data-type="upload">
               <span>📤 <span data-i18n="iconUpload">本地上传</span></span>
-            </div>
+            </button>
           </div>
           <div id="iconCandidates" class="icon-candidates" style="display:none;"></div>
           <input type="text" id="shortcutIcon" placeholder="图标URL或表情符号" style="display:none;" data-i18n-placeholder="shortcutIconPlaceholder">

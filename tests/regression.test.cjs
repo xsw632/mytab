@@ -1,0 +1,429 @@
+// 使用临时 Chromium 配置，不访问日常浏览器数据。外部图片与天气使用可控响应。
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require(require.resolve('playwright-core', { paths: [__dirname, os.homedir()] }));
+
+const root = path.resolve(__dirname, '..');
+const png = fs.readFileSync(path.join(root, 'images/icon48.png'));
+const ready = page => page.waitForSelector('body:not(.preload) #addShortcutBtn');
+const read = page => page.evaluate(() => Storage.getAll());
+const openTab = async (ctx, url) => {
+    const page = await ctx.newPage();
+    await page.goto(url);
+    await ready(page);
+    return page;
+};
+
+async function profile(t) {
+    const ctx = await chromium.launchPersistentContext('', {
+        headless: true, channel: 'chromium', viewport: { width: 1280, height: 800 },
+        args: ['--disable-extensions-except=' + root, '--load-extension=' + root, '--disable-background-networking']
+    });
+    const errors = [];
+    ctx.on('page', p => p.on('pageerror', error => errors.push(error.message)));
+    t.after(async () => {
+        await ctx.close();
+        assert.deepEqual(errors, []);
+    });
+    ctx.setDefaultTimeout(7000);
+    await ctx.route(/^https?:\/\//, route => route.fulfill({ contentType: 'image/png', body: png }));
+    const page = await openTab(ctx, 'chrome://newtab/');
+    assert.match(page.url(), /^chrome-extension:/);
+    return { ctx, page };
+}
+
+async function addShortcut(page, name, emoji = false) {
+    await page.click('#addShortcutBtn');
+    await page.fill('#shortcutName', name);
+    if (emoji) {
+        await page.click('.icon-option[data-type=emoji]');
+        await page.fill('#shortcutIcon', '🌱');
+    }
+    await page.fill('#shortcutUrl', 'https://' + name + '.test');
+    // 从网址输入框直接单击保存，失焦不应把按钮移走。
+    await page.click('#saveShortcut');
+    await page.waitForSelector('a.shortcut-card[title="' + name + '"]');
+}
+
+async function importAndReload(page, buffer) {
+    const loaded = page.waitForEvent('domcontentloaded');
+    await page.setInputFiles('#importFileInput', { name: 'backup.json', mimeType: 'application/json', buffer });
+    await loaded;
+    await ready(page);
+}
+
+test('首次打开弹窗有首页，通过弹窗添加、选中分类、编辑和删除操作指向正确目标', async t => {
+    const { ctx, page } = await profile(t);
+    const popup = await ctx.newPage();
+    await popup.goto(new URL('popup.html', page.url()).href);
+    await popup.waitForFunction(() => document.querySelector('#categorySelector').value === 'home');
+    assert.equal(await popup.textContent('#categoryCount'), '1');
+    await popup.close();
+
+    await page.click('#addCategoryBtn');
+    await page.fill('#categoryName', 'Work');
+    await page.click('#saveCategory');
+    await page.click('.category-item[title=Work]');
+    await page.waitForSelector('.category-item.active[title=Work]');
+    const category = (await read(page)).currentCategory;
+    const pop = await ctx.newPage();
+    await pop.goto(new URL('popup.html', page.url()).href);
+    await pop.waitForFunction(id => document.querySelector('#categorySelector').value === id, category);
+    // 让扩展在后台使用真实的 chrome.tabs.query 读取当前网页。
+    await ctx.route('https://sample.test/', route => route.fulfill({
+        contentType: 'text/html', body: '<title>Sample</title>'
+    }));
+    const web = await ctx.newPage();
+    await web.goto('https://sample.test/');
+    await web.bringToFront();
+    await pop.evaluate(() => document.querySelector('#addWebsiteBtn').click());
+    await page.waitForSelector('a[title=Sample]');
+    const added = (await read(page)).shortcuts.at(-1);
+    assert.equal(added.categoryId, category);
+    assert.equal(added.url, web.url());
+    assert.equal(added.name, 'Sample');
+    await page.bringToFront();
+
+    await page.click('.category-item[data-id=home]');
+    await page.click('.category-item[title=Work]', { button: 'right' });
+    await page.keyboard.press('Escape');
+    await page.click('a[title=GitHub]', { button: 'right' });
+    await page.click('#editItem');
+    assert.equal(await page.inputValue('#shortcutName'), 'GitHub');
+    await page.keyboard.press('Escape');
+    await page.click('a[title=GitHub]', { button: 'right' });
+    const prompts = [];
+    page.on('dialog', async d => {
+        prompts.push(d.message());
+        if (prompts.length === 1) await d.dismiss();
+        else await d.accept();
+    });
+    await page.click('#deleteItem');
+    assert.match(prompts[0], /GitHub/);
+    await page.click('.category-item[title=Work]', { button: 'right' });
+    await page.click('#deleteItem');
+    await page.waitForSelector('a[title=Sample]');
+    const saved = await read(page);
+    assert.equal(saved.categories.length, 1);
+    assert.equal(saved.shortcuts.at(-1).categoryId, 'home');
+});
+
+test('延迟图标不会覆盖另一页的快捷方式，同时新增和修改设置也能合并', async t => {
+    const { ctx, page } = await profile(t);
+    await page.evaluate(() => {
+        const fetchImage = window.fetch;
+        const wait = new Promise(resolve => { window.resumeIcon = resolve; });
+        window.requests = 0;
+        window.fetch = async (url, options) => {
+            if (url === 'https://slow.test/favicon.ico') {
+                window.requests++;
+                await wait;
+                return fetchImage(chrome.runtime.getURL('images/icon48.png'));
+            }
+            return fetchImage(url, options);
+        };
+        const original = Shortcuts.fetchAndApplyIcon.bind(Shortcuts);
+        Shortcuts.fetchAndApplyIcon = (...args) => (window.iconResult = original(...args));
+    });
+    await addShortcut(page, 'slow');
+    await page.waitForFunction(() => window.requests > 0);
+    const other = await openTab(ctx, page.url());
+    await other.waitForSelector('a[title=slow] img[data-cached=true]');
+    assert.equal(await page.evaluate(() => window.requests), 1);
+    await addShortcut(other, 'added', true);
+    await page.evaluate(() => { window.resumeIcon(); return window.iconResult; });
+    await other.reload();
+    await ready(other);
+    assert.equal((await read(other)).shortcuts.length, 8);
+    await Promise.all([addShortcut(other, 'second', true), addShortcut(page, 'first', true)]);
+    await Promise.all([page.evaluate(() => Settings.change({ showSeconds: true })),
+        other.evaluate(() => Settings.change({ searchEngine: 'bing' }))]);
+    const data = await read(page);
+    assert.deepEqual(data.shortcuts.slice(6).map(s => s.name).sort(), ['added', 'first', 'second', 'slow']);
+    assert.equal(data.settings.showSeconds, true);
+    assert.equal(data.settings.searchEngine, 'bing');
+    await other.waitForSelector('a[title=first]');
+});
+
+test('损坏备份和超额写入均保留原数据，损坏的现有配置可以从旧版备份恢复', async t => {
+    const { page } = await profile(t);
+    const dialogs = [];
+    page.on('dialog', async d => { dialogs.push(d.type()); await d.accept(); });
+    const saved = await page.evaluate(async () => {
+        const note = { type: 'note', id: 'before', data: { content: 'original' }, categoryId: 'home' };
+        await App.commit(['widgets'], data => data.widgets.push(note));
+        return App.commit(['widgets'], data => {
+            data.widgets[0].data.content = 'x'.repeat(chrome.storage.local.QUOTA_BYTES);
+        });
+    });
+    assert.equal(saved, false);
+    const data = await read(page);
+    assert.equal(data.widgets[0].data.content, 'original');
+    assert.deepEqual(await page.evaluate(async () => {
+        const data = await Storage.getAll();
+        return [{ version: 9, data }, ...[
+            { categories: [null] }, { categories: [] }, { currentCategory: 'unknown' },
+            { widgets: [{ ...data.widgets[0], type: 'todo', data: { items: [null] } }] },
+            { shortcuts: [data.shortcuts[0], data.shortcuts[0]] },
+            { shortcuts: [{ ...data.shortcuts[0], categoryId: 'missing' }] },
+            { settings: { language: 123 } }
+        ].map(patch => ({ version: 1, data: { ...data, ...patch } }))]
+            .filter(backup => Settings.isValidBackup(backup));
+    }), []);
+    await page.evaluate(async () => {
+        const data = await Storage.getAll();
+        const restore = backup => Settings.importData(new File([JSON.stringify(backup)], 'backup.json'));
+        await restore({ version: 1, data: { ...data, categories: [null] } });
+        data.shortcuts.length = 1;
+        data.settings.language = 'en';
+        data.widgets[0].data.content = 'x'.repeat(chrome.storage.local.QUOTA_BYTES);
+        await restore({ version: 1, data });
+    });
+    assert.deepEqual(dialogs, ['alert', 'alert', 'confirm', 'alert']);
+    assert.deepEqual(await read(page), data);
+    await page.evaluate(() => chrome.storage.local.set({ categories: [null] }));
+    await page.reload();
+    await ready(page);
+    await page.click('#settingsBtn');
+    await page.waitForSelector('#settingsModal.show');
+    assert.deepEqual(await page.evaluate(async () => (await chrome.storage.local.get('categories')).categories), [null]);
+    await importAndReload(page, Buffer.from(JSON.stringify({ version: 1, data })));
+    assert.deepEqual(await read(page), data);
+    data.shortcuts[0].icon = 'local-not-on-this-device';
+    await importAndReload(page, Buffer.from(JSON.stringify({ version: 1, data })));
+    assert.equal((await read(page)).shortcuts[0].icon, 'auto');
+});
+
+test('本地上传图标可跨浏览器配置迁移，超额导入不会残留暂存图标', async t => {
+    const { page } = await profile(t);
+    await page.click('#addShortcutBtn');
+    await page.fill('#shortcutName', 'Local');
+    const picker = page.waitForEvent('filechooser');
+    await page.click('.icon-option[data-type=upload]');
+    await (await picker).setFiles({ name: 'icon.png', mimeType: 'image/png', buffer: png });
+    await page.fill('#shortcutUrl', 'https://local.test');
+    await page.click('#saveShortcut');
+    await page.waitForSelector('a[title=Local] img[data-cached=true]');
+    const download = page.waitForEvent('download');
+    await page.click('#settingsBtn');
+    await page.click('#exportDataBtn');
+    const buffer = fs.readFileSync(await (await download).path());
+    const backup = JSON.parse(buffer);
+    assert.equal(backup.version, 2);
+    assert.equal(Object.keys(backup.localIcons).length, 1);
+    const { page: fresh } = await profile(t);
+    const dialogs = [];
+    fresh.on('dialog', async d => { dialogs.push(d.type()); await d.accept(); });
+    await importAndReload(fresh, buffer);
+    await fresh.waitForSelector('a[title=Local] img[data-cached=true]');
+    const restored = await fresh.evaluate(async () => {
+        const icon = await ImageDB.getImage(Shortcuts.shortcuts.at(-1).icon);
+        return [...new Uint8Array(await icon.arrayBuffer())];
+    });
+    assert.deepEqual(Buffer.from(restored), png);
+    const before = await read(fresh);
+    const keys = () => fresh.evaluate(() => new Promise(resolve => {
+        const query = ImageDB.db.transaction('images').objectStore('images').getAllKeys();
+        query.onsuccess = () => resolve(query.result);
+    }));
+    const originalKeys = await keys();
+    await fresh.evaluate(async backup => {
+        backup.data.widgets.push({ type: 'note', id: 'large', categoryId: 'home',
+            data: { content: 'x'.repeat(chrome.storage.local.QUOTA_BYTES) } });
+        await Settings.importData(new File([JSON.stringify(backup)], 'too-large.json'));
+    }, backup);
+    assert.deepEqual(dialogs, ['confirm', 'confirm', 'alert']);
+    assert.deepEqual(await keys(), originalKeys);
+    assert.deepEqual(await read(fresh), before);
+});
+
+test('壁纸从无背景直接应用，搜索设置与八种语言的壁纸文案同步', async t => {
+    const { page } = await profile(t);
+    await page.click('#settingsBtn');
+    await page.fill('#customWallpaperUrl', 'https://wallpaper.test/image.png');
+    await page.click('#applyCustomWallpaper');
+    await page.waitForFunction(() => document.querySelector('#wallpaper').style.backgroundImage.startsWith('url('));
+    await page.reload();
+    await ready(page);
+    await page.waitForFunction(() => document.querySelector('#wallpaper').style.backgroundImage.startsWith('url('));
+    await page.click('#searchEngineSelector');
+    await page.click('.search-engine-option[data-engine=bing]');
+    await page.click('#settingsBtn');
+    assert.equal(await page.inputValue('#defaultSearchEngine'), 'bing');
+    for (const lang of ['en', 'fr', 'ja', 'de', 'es', 'ko', 'it', 'zh_CN']) {
+        await page.selectOption('#languageSelect', lang);
+        await page.waitForFunction(lang => I18N.current === lang, lang);
+        const labels = await page.evaluate(() => {
+            const option = id => document.querySelector('.wallpaper-option[data-id="' + id + '"]');
+            return [option('none').textContent.trim(), option('gradient2').title, option('landscape1').title];
+        });
+        assert.equal(labels.some(text => !text || /landscape|gradientName|popupWallpaper/.test(text)), false);
+        if (lang === 'en') assert.deepEqual(labels, ['None', 'Gradient 2', 'Mountains']);
+        if (lang === 'zh_CN') assert.deepEqual(labels, ['无背景', '渐变2', '山脉']);
+    }
+    await page.click('.wallpaper-option[data-id=none]');
+    await page.waitForFunction(() => !document.querySelector('#wallpaper').style.backgroundImage);
+});
+
+test('切换图标模式清除旧值，首次加载图标按卡片顺序并保留置顶便签', async t => {
+    const { page } = await profile(t);
+    await page.click('a[title=GitHub]', { button: 'right' });
+    await page.click('#editItem');
+    assert.equal(await page.getAttribute('.icon-option.active', 'data-type'), 'builtin');
+    await page.click('.icon-option[data-type=auto]');
+    await page.click('#saveShortcut');
+    await page.waitForSelector('#shortcutModal.show', { state: 'hidden' });
+    assert.equal((await read(page)).shortcuts[1].icon, 'auto');
+    await page.waitForSelector('a[title=GitHub] img[data-cached=true]');
+    const result = await page.evaluate(async () => {
+        const pending = [];
+        const original = window.fetch;
+        window.fetch = url => { pending.push(new URL(url).hostname); return new Promise(() => {}); };
+        Shortcuts.shortcuts = [...'abcdef'].map((id, i) => ({
+            id, name: id, url: 'https://' + id + '.test', categoryId: 'home', icon: 'auto', order: 5 - i
+        }));
+        Shortcuts.widgets = [{ type: 'note', id: 'p', data: { content: '', pinned: true }, categoryId: 'home', order: 8 }];
+        await Shortcuts.render();
+        window.fetch = original;
+        return [pending, [...document.querySelectorAll('#shortcutsGrid [data-kind]')].map(card => card.dataset.id)];
+    });
+    assert.deepEqual(result, [['f.test', 'e.test', 'd.test'], [...'pfedcba']]);
+});
+
+test('同卡片内拖放不改变顺序，移动至其他卡片后刷新仍保留新顺序', async t => {
+    const { page } = await profile(t);
+    const original = await read(page);
+    const card = page.locator('a[title=GitHub]');
+    const box = await card.boundingBox();
+    await page.mouse.move(box.x + 38, box.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 58, box.y + 55, { steps: 10 });
+    await page.mouse.up();
+    await page.evaluate(() => Storage.withLock(() => {}));
+    assert.deepEqual(await read(page), original);
+    await card.dragTo(page.locator('a[title=Google]'), { targetPosition: { x: 10, y: 54 } });
+    await page.waitForSelector('a[title=GitHub]:first-child');
+    await page.reload();
+    await ready(page);
+    assert.equal(await page.getAttribute('a.shortcut-card:first-child', 'title'), 'GitHub');
+});
+
+test('待办第 5 项以后可操作，点击文字只勾选，局部更新保留其他卡片', async t => {
+    const { page } = await profile(t);
+    await page.click('#addShortcutBtn');
+    await page.click('#addTabWidget');
+    await page.selectOption('#widgetType', 'todo');
+    await page.click('#saveShortcut');
+    await page.waitForSelector('.widget-card');
+    const initial = await read(page);
+    assert.equal(initial.widgets[0].order, 6);
+    assert.deepEqual(initial.shortcuts.map(s => s.order), [0, 1, 2, 3, 4, 5]);
+    await page.evaluate(() => { window.firstIcon = document.querySelector('.shortcut-icon img'); });
+    for (let i = 1; i <= 8; i++) {
+        await page.click('.widget-todo-add[data-scope=today]');
+        await page.fill('.todo-inline-input', 'Task ' + i);
+        await page.press('.todo-inline-input', 'Enter');
+        await page.waitForFunction(count => document.querySelectorAll('.todo-item').length === count, i);
+    }
+    const label = page.locator('.todo-item').last();
+    await label.locator('span').click();
+    await page.waitForFunction(() => document.querySelector('.todo-count').textContent.includes('1/8'));
+    assert.equal(await page.locator('#shortcutModal.show').count(), 0);
+    assert.equal(await page.evaluate(() => window.firstIcon.isConnected), true);
+    await page.reload();
+    await ready(page);
+    assert.equal(await label.locator('input').isChecked(), true);
+    assert.equal(await page.getAttribute('#shortcutsGrid > :first-child', 'title'), 'Google');
+});
+
+test('不同窗口宽度下 5 周和 6 周的日历完整显示，搜索区没有横向溢出', async t => {
+    const { page } = await profile(t);
+    await page.evaluate(() => {
+        document.body.classList.add('preload');
+        Shortcuts.widgets = ['4', '8'].map(size => ({
+            type: 'calendar', id: size, size, title: 'Calendar', data: {}, categoryId: 'home', order: 7
+        }));
+        Shortcuts.shortcuts[0].name = 'Long two line card title';
+    });
+    for (const month of [11, 7]) {
+        await page.clock.setFixedTime(new Date(2026, month, 15, 12));
+        await page.evaluate(() => Shortcuts.render());
+        for (const width of [1366, 1000, 769, 768, 600, 410, 390, 320]) {
+            await page.setViewportSize({ width, height: 640 });
+            const metrics = await page.evaluate(async () => {
+                await document.fonts.ready;
+                const main = document.querySelector('.content');
+                const icon = document.querySelector('.shortcut-icon').getBoundingClientRect();
+                const dates = [...document.querySelectorAll('.widget-body')].map(body => {
+                    const box = body.getBoundingClientRect();
+                    return [...body.querySelectorAll('.cal-cell:not(.empty)')].filter(cell => {
+                        const rect = cell.getBoundingClientRect();
+                        return rect.bottom <= box.bottom + 0.5 && rect.right <= box.right + 0.5;
+                    }).length;
+                });
+                return [main.scrollWidth - main.clientWidth, icon.width, icon.height, dates];
+            });
+            assert.deepEqual(metrics, [0, 50, 50, [31, 31]], 'month ' + (month + 1) + ', width ' + width);
+        }
+    }
+});
+
+test('天气响应乱序时只保存当前城市的结果，每个城市请求一次', async t => {
+    const { page } = await profile(t);
+    await page.evaluate(() => {
+        window.requests = [];
+        Shortcuts.fetchWeatherByCity = city => new Promise(resolve => window.requests.push({ city, resolve }));
+    });
+    await page.click('#addShortcutBtn');
+    await page.click('#addTabWidget');
+    await page.selectOption('#widgetType', 'weather');
+    await page.fill('#widgetWeatherCity', 'Beijing');
+    await page.click('#saveShortcut');
+    await page.click('.wx-city');
+    await page.fill('#widgetWeatherCity', 'Shanghai');
+    await page.click('#saveShortcut');
+    await page.waitForFunction(() => window.requests.some(item => item.city === 'Shanghai'));
+    assert.deepEqual(await page.evaluate(() => window.requests.map(req => req.city)), ['Beijing', 'Shanghai']);
+    const respond = (index, temp) => page.evaluate(([i, temp]) => {
+        window.requests[i].resolve({ fetchedAt: Date.now(), last: { temp } });
+    }, [index, temp]);
+    await respond(1, 25);
+    await page.waitForSelector('.wx-temp');
+    await respond(0, 5);
+    await page.evaluate(() => Storage.withLock(() => {}));
+    await page.reload();
+    await ready(page);
+    assert.equal(await page.innerText('.wx-city'), 'Shanghai');
+    assert.equal(await page.innerText('.wx-temp'), '25°C');
+});
+
+test('本地预览模式在批量写入中途失败时回滚全部已写键', async t => {
+    const { ctx } = await profile(t);
+    const page = await openTab(ctx, pathToFileURL(path.join(root, 'newtab.html')).href);
+    await addShortcut(page, 'preview', true);
+    const before = await read(page);
+    const result = await page.evaluate(async () => {
+        const proto = Object.getPrototypeOf(localStorage);
+        const set = proto.setItem;
+        proto.setItem = function (key, value) {
+            if (key === 'mytab_widgets') throw new DOMException('full', 'QuotaExceededError');
+            set.call(this, key, value);
+        };
+        try {
+            await Storage.update(['settings', 'shortcuts', 'widgets'], data => {
+                data.settings.language = 'en';
+                data.shortcuts = [];
+            });
+        } catch (error) {
+            return error.name;
+        } finally {
+            proto.setItem = set;
+        }
+    });
+    assert.equal(result, 'QuotaExceededError');
+    assert.deepEqual(await read(page), before);
+});
