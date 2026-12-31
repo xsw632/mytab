@@ -155,4 +155,7 @@ I18N.dict.zh_CN = {
     localSearchHint: '切换本地快捷方式搜索 (Alt+K)',
     localResults: '{count} 个结果 · ↑↓ 选择 · 回车打开 · Esc 返回',
     localEmpty: '没有匹配的快捷方式 · Esc 返回',
+    deletedItem: '已删除“{name}”',
+    undo: '撤销',
+    undoFailed: '无法恢复，请检查原分类或条目',
 };

@@ -160,4 +160,7 @@ I18N.dict.ja = {
     localSearchHint: 'ショートカット検索の切替 (Alt+K)',
     localResults: '{count} 件 · ↑↓ 選択 · Enter 開く · Esc 戻る',
     localEmpty: '一致なし · Esc で戻る',
+    deletedItem: '「{name}」を削除しました',
+    undo: '元に戻す',
+    undoFailed: '復元できません。カテゴリや項目を確認してください。',
 };

@@ -269,18 +269,37 @@ const Categories = {
             ? I18N.format('confirmDeleteCategory', { name: cat?.name || '', home: homeName })
             : `确定要删除分类 "${cat?.name}" 吗？该分类下的快捷方式将移至首页。`;
         if (!confirm(msg)) return;
-        await App.commit(['categories', 'shortcuts', 'widgets', 'currentCategory'], data => {
+        const keys = ['categories', 'shortcuts', 'widgets', 'currentCategory'];
+        let deleted;
+        const saved = await App.commit(keys, data => {
             const category = data.categories.find(c => c.id === id);
             if (!category || category.isDefault) return false;
             let order = Storage.nextOrder(data, 'home');
             const moving = Items.inCategory(data, id);
-            for (const { item } of moving) {
+            deleted = { category, index: data.categories.indexOf(category), moved: [] };
+            for (const { kind, item } of moving) {
+                deleted.moved.push({ kind, id: item.id, order: item.order, homeOrder: order });
                 item.categoryId = 'home';
                 item.order = order++;
             }
             data.categories = data.categories.filter(c => c.id !== id);
             if (data.currentCategory === id) data.currentCategory = 'home';
         });
+        if (!saved) return;
+        Undo.offer(deleted.category.name, () =>
+            App.commit(['categories', 'shortcuts', 'widgets'], data => {
+                if (data.categories.some(c => c.id === id)) return false;
+                data.categories.splice(deleted.index, 0, deleted.category);
+                // 保留期间的名称、内容修改，跳过已经被移走、重排或删除的条目。
+                for (const moved of deleted.moved) {
+                    const list = moved.kind === 'widget' ? data.widgets : data.shortcuts;
+                    const item = list.find(entry => entry.id === moved.id);
+                    if (item?.categoryId !== 'home' || item.order !== moved.homeOrder) continue;
+                    item.categoryId = id;
+                    item.order = moved.order;
+                }
+            })
+        );
     },
 };
 

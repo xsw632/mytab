@@ -160,4 +160,7 @@ I18N.dict.fr = {
     localSearchHint: 'Recherche de raccourcis (Alt+K)',
     localResults: '{count} résultats · ↑↓ Choisir · Entrée Ouvrir · Échap Retour',
     localEmpty: 'Aucun raccourci · Échap pour quitter',
+    deletedItem: '« {name} » supprimé',
+    undo: 'Annuler',
+    undoFailed: 'Restauration impossible. Vérifiez la catégorie ou l’élément.',
 };

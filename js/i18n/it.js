@@ -160,4 +160,7 @@ I18N.dict.it = {
     localSearchHint: 'Cerca collegamenti (Alt+K)',
     localResults: '{count} risultati · ↑↓ Seleziona · Invio Apri · Esc Indietro',
     localEmpty: 'Nessun risultato · Esc per uscire',
+    deletedItem: '«{name}» eliminato',
+    undo: 'Annulla',
+    undoFailed: 'Ripristino non riuscito. Controlla categoria o elemento.',
 };

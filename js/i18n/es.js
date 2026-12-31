@@ -160,4 +160,7 @@ I18N.dict.es = {
     localSearchHint: 'Buscar accesos directos (Alt+K)',
     localResults: '{count} resultados · ↑↓ Elegir · Intro Abrir · Esc Volver',
     localEmpty: 'Sin resultados · Esc para salir',
+    deletedItem: '«{name}» eliminado',
+    undo: 'Deshacer',
+    undoFailed: 'No se puede restaurar. Revisa la categoría o el elemento.',
 };

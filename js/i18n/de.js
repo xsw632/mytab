@@ -160,4 +160,7 @@ I18N.dict.de = {
     localSearchHint: 'Verknüpfungen suchen (Alt+K)',
     localResults: '{count} Treffer · ↑↓ Auswählen · Enter Öffnen · Esc Zurück',
     localEmpty: 'Keine Treffer · Esc zum Verlassen',
+    deletedItem: '„{name}“ gelöscht',
+    undo: 'Rückgängig',
+    undoFailed: 'Wiederherstellung fehlgeschlagen. Kategorie oder Eintrag prüfen.',
 };

@@ -173,11 +173,7 @@ const Shortcuts = {
         const msg = window.I18N
             ? I18N.format('confirmDeleteShortcut', { name: shortcut?.name || '' })
             : `确定要删除 "${shortcut?.name}" 吗？`;
-        if (confirm(msg)) {
-            await App.commit(['shortcuts'], data => {
-                data.shortcuts = data.shortcuts.filter(s => s.id !== id);
-            });
-        }
+        if (confirm(msg)) await Undo.deleteItem('shortcuts', id, shortcut?.name);
     },
 
     async deleteWidget(id) {
@@ -186,11 +182,7 @@ const Shortcuts = {
         const msg = window.I18N
             ? I18N.format('confirmDeleteWidget', { name: widgetName })
             : `确定要删除 "${widget?.title || '小组件'}" 吗？`;
-        if (confirm(msg)) {
-            await App.commit(['widgets'], data => {
-                data.widgets = data.widgets.filter(w => w.id !== id);
-            });
-        }
+        if (confirm(msg)) await Undo.deleteItem('widgets', id, widgetName);
     },
 };
 

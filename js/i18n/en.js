@@ -157,4 +157,7 @@ I18N.dict.en = {
     localSearchHint: 'Toggle shortcut search (Alt+K)',
     localResults: '{count} results · ↑↓ Select · Enter Open · Esc Exit',
     localEmpty: 'No matching shortcuts · Esc to exit',
+    deletedItem: 'Deleted “{name}”',
+    undo: 'Undo',
+    undoFailed: 'Cannot restore. Check the category or item.',
 };

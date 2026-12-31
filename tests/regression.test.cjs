@@ -1142,3 +1142,48 @@ test('本地搜索跨分类组合匹配，选词与无结果均不请求网络�
     await page.press('#searchInput', 'Enter');
     await page.waitForURL('https://design.test/Two');
 });
+
+test('撤销删除恢复原卡片和图片，撤销分类时保留其他页面的改动', async t => {
+    const { ctx, page } = await profile(t);
+    page.on('dialog', d => d.accept());
+    await page.evaluate(async () => {
+        const icon = await (await fetch('images/icon48.png')).blob();
+        await ImageDB.saveImage('local-undo', icon);
+        await App.commit(['categories', 'shortcuts', 'widgets'], data => {
+            data.shortcuts[0].icon = 'local-undo';
+            data.categories.push({ id: 'work', name: 'Work', icon: '💼' });
+            data.widgets.push({
+                id: 'n',
+                categoryId: 'work',
+                type: 'note',
+                title: 'Text',
+                data: { content: 'A' },
+                order: 1,
+            });
+        });
+        await Shortcuts.delete('1');
+    });
+    const undo = async () => {
+        await page.click('#undoStack button');
+        await page.waitForSelector('#undoStack button', { state: 'detached' });
+    };
+    assert.equal((await read(page)).shortcuts.length, 5);
+    await undo();
+    assert.equal((await read(page)).shortcuts[0].id, '1');
+    assert.ok(await page.evaluate(async () => !!(await ImageDB.getImage('local-undo'))));
+    await page.evaluate(() => Shortcuts.deleteWidget('n'));
+    await undo();
+    assert.equal((await read(page)).widgets[0].data.content, 'A');
+    await page.evaluate(() => Categories.delete('work'));
+    const other = await openTab(ctx, page.url());
+    await other.evaluate(() =>
+        App.commit(['widgets'], d => {
+            d.widgets[0].data.content = 'B';
+        })
+    );
+    await undo();
+    const data = await read(page);
+    assert.equal(data.widgets[0].data.content, 'B');
+    assert.equal(data.widgets[0].categoryId, 'work');
+    assert.equal(data.categories[1].name, 'Work');
+});

@@ -156,4 +156,7 @@ I18N.dict.ko = {
     localSearchHint: '바로가기 검색 전환 (Alt+K)',
     localResults: '결과 {count}개 · ↑↓ 선택 · Enter 열기 · Esc 나가기',
     localEmpty: '결과 없음 · Esc로 나가기',
+    deletedItem: '‘{name}’ 삭제됨',
+    undo: '실행 취소',
+    undoFailed: '복원할 수 없습니다. 카테고리나 항목을 확인하세요.',
 };

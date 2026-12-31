@@ -510,3 +510,46 @@ body {
     padding-inline: 4px;
   }
 }
+
+#undoStack {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: grid;
+  gap: 8px;
+  width: min(94vw, 400px);
+  max-height: 35vh;
+  overflow: auto;
+}
+#undoStack div {
+  background: #20273b;
+  color: white;
+  border: 1px solid #515973;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px 4px 16px;
+  border-radius: 14px;
+  gap: 8px;
+}
+#undoStack span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#undoStack button {
+  color: #c7d2fe;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
+  border: none;
+}
+#undoStack button:hover {
+  text-decoration: underline;
+}

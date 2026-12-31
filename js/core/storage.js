@@ -208,7 +208,8 @@ const Storage = {
             const data = await this.getAll();
             // popup 只新增快捷方式，未加载 ImageDB。
             const previousKeys = keys.includes('shortcuts') && globalThis.ImageDB && this.localIconKeys(data);
-            if (change(data) === false) return null;
+            // 恢复已删除的快捷方式时，先在同一写锁内恢复它的本地图标。
+            if ((await change(data)) === false) return null;
             const values = Object.fromEntries(keys.map(key => [key, data[key]]));
             await this.write(values);
             if (previousKeys?.size) await ImageDB.releaseUnused(previousKeys, data);
