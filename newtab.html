@@ -309,7 +309,33 @@
               <button class="btn-secondary" id="bookmarkBrowser" data-i18n="bookmarkBrowser"></button>
             </div>
           </div>
-          <!-- 备份与恢复 -->
+          <!-- 可选的手动同步 -->
+          <details class="settings-group" id="syncSettings">
+            <summary data-i18n="syncTitle"></summary>
+            <p class="data-hint" data-i18n="syncHint"></p>
+            <div class="form-group">
+              <label for="syncUrl" data-i18n="syncUrl"></label>
+              <input
+                id="syncUrl"
+                type="url"
+                placeholder="https://example.org/dav/mytab.json"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+            <div class="sync-auth">
+              <div class="form-group">
+                <label for="syncUser" data-i18n="syncUser"></label>
+                <input id="syncUser" type="text" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="form-group">
+                <label for="syncPassword" data-i18n="syncPassword"></label>
+                <input id="syncPassword" type="password" autocomplete="off" />
+              </div>
+            </div>
+            <button class="btn-secondary" id="previewSync" data-i18n="previewSync"></button>
+            <p class="data-hint" id="syncStatus" role="status"></p>
+          </details>
           <div class="settings-group">
             <h3 data-i18n="backupRestore">备份与恢复</h3>
             <div class="setting-row">
@@ -653,6 +679,7 @@
     <script src="js/core/db.js"></script>
     <script src="js/core/backup.js"></script>
     <script src="js/components/dom.js"></script>
+    <script src="js/components/sync-panel.js"></script>
     <script src="js/components/bookmarks.js"></script>
     <script src="js/components/backup-reminder.js"></script>
     <script src="js/components/data-preview.js"></script>
@@ -664,6 +691,7 @@
     <script src="js/components/emoji.js"></script>
     <script src="js/services/icons.js"></script>
     <script src="js/services/weather.js"></script>
+    <script src="js/services/webdav.js"></script>
     <script src="js/widgets/note.js"></script>
     <script src="js/widgets/todo.js"></script>
     <script src="js/widgets/calendar.js"></script>

@@ -1475,3 +1475,180 @@ test('浏览器书签按需授权，拒绝不读取，读取后释放临时授�
     assert.deepEqual(require('../manifest.json').optional_permissions, ['bookmarks']);
     assert.ok(!require('../manifest.json').permissions.includes('bookmarks'));
 });
+
+// 所有 WebDAV 请求均在浏览器内拦截，模拟服务器的条件写入，不接触真实账号。
+const davURL = 'https://sync.test/dav/mytab.json';
+async function syncSettings(page) {
+    await page.click('#settingsBtn');
+    await page.click('#syncSettings summary');
+    await page.fill('#syncUrl', davURL);
+}
+test('WebDAV 默认不连接，首次创建使用条件写入，口令不进入存储或上传文件', async t => {
+    const { page, ctx } = await profile(t);
+    const calls = [];
+    await ctx.route(davURL, async route => {
+        const req = route.request();
+        calls.push({ method: req.method(), headers: await req.allHeaders(), body: req.postData() });
+        if (req.method() === 'GET') await route.fulfill({ status: 404 });
+        else await route.fulfill({ status: 201 });
+    });
+    await syncSettings(page);
+    assert.equal(calls.length, 0);
+    await page.fill('#syncUrl', 'http://sync.test/unsafe.json');
+    await page.click('#previewSync');
+    await page.waitForSelector('#syncStatus[data-error=true]');
+    assert.equal(calls.length, 0);
+    await page.fill('#syncUrl', davURL);
+    await page.fill('#syncUser', 'test-user');
+    await page.fill('#syncPassword', 'fake-test-pass');
+    await page.click('#previewSync');
+    await page.waitForSelector('#dataPreview[open]');
+    assert.equal(await page.inputValue('#syncPassword'), '');
+    assert.deepEqual(
+        calls.map(c => c.method),
+        ['GET']
+    );
+    assert.equal(
+        calls[0].headers.authorization,
+        'Basic ' + Buffer.from('test-user:fake-test-pass').toString('base64')
+    );
+    await page.click('[data-action=cancel]');
+    assert.equal(calls.length, 1);
+    await page.fill('#syncPassword', 'fake-test-pass');
+    page.on('dialog', d => d.accept());
+    await page.click('#previewSync');
+    await page.click('[data-action=upload]');
+    await page.waitForFunction(
+        () => document.querySelector('#syncStatus').textContent === I18N.t('syncUploaded')
+    );
+    assert.equal(calls[2].headers['if-none-match'], '*');
+    assert.deepEqual(JSON.parse(calls[2].body).data, await read(page));
+    const stored = await page.evaluate(async () =>
+        JSON.stringify([localStorage, await chrome.storage.local.get(null)])
+    );
+    assert.doesNotMatch(stored + calls[2].body, /fake-test-pass|test-user|sync\.test/);
+});
+
+test('WebDAV 合并双方新增内容和同键不同图片，保留本机设置，支持从服务器恢复', async t => {
+    const { ctx, page } = await profile(t);
+    await page.evaluate(async () => {
+        const icon = await (await fetch('images/icon16.png')).blob();
+        await ImageDB.saveImage('local-same', icon);
+        await App.commit(['shortcuts'], d => {
+            d.shortcuts[0].icon = 'local-same';
+        });
+    });
+    const incoming = await read(page);
+    incoming.settings.language = 'en';
+    incoming.shortcuts = [{ ...incoming.shortcuts[0], name: 'Remote', url: 'https://remote.test' }];
+    incoming.widgets = [{ id: 'n', type: 'note', data: { content: 'Remote' }, categoryId: 'home' }];
+    let server = {
+        version: 2,
+        data: incoming,
+        localIcons: { 'local-same': 'data:image/png;base64,' + png.toString('base64') },
+    };
+    const writes = [];
+    await ctx.route(davURL, async route => {
+        const request = route.request();
+        if (request.method() === 'GET') return route.fulfill({ json: server, headers: { ETag: '"rev1"' } });
+        writes.push(request.headers()['if-match']);
+        server = request.postDataJSON();
+        await route.fulfill({ status: 204 });
+    });
+    page.on('dialog', d => d.accept());
+    await syncSettings(page);
+    await page.click('#previewSync');
+    const loaded = page.waitForEvent('domcontentloaded');
+    await page.click('[data-action=both]');
+    await loaded;
+    await ready(page);
+    const data = await read(page);
+    assert.equal(data.shortcuts.length, 7);
+    assert.equal(data.widgets[0].data.content, 'Remote');
+    assert.equal(data.settings.language, 'zh_CN');
+    assert.equal(server.data.shortcuts.length, 7);
+    assert.equal(server.data.settings.language, 'zh_CN');
+    assert.equal(Object.keys(server.localIcons).length, 2);
+    assert.deepEqual(writes, ['"rev1"']);
+    const bytes = await page.evaluate(async () => [
+        ...new Uint8Array(await (await ImageDB.getImage(Shortcuts.shortcuts.at(-1).icon)).arrayBuffer()),
+    ]);
+    assert.deepEqual(Buffer.from(bytes), png);
+    await page.evaluate(() =>
+        App.commit(['widgets'], d => {
+            d.widgets = [];
+        })
+    );
+    await syncSettings(page);
+    await page.click('#previewSync');
+    const downloaded = page.waitForEvent('domcontentloaded');
+    await page.click('[data-action=download]');
+    await downloaded;
+    await ready(page);
+    assert.equal((await read(page)).widgets[0].data.content, 'Remote');
+    assert.equal(writes.length, 1);
+});
+
+test('WebDAV 拒绝授权、损坏文件、离线、弱 ETag 和并发覆盖均保护本机数据', async t => {
+    const { ctx, page } = await profile(t);
+    const data = await read(page);
+    const server = { version: 2, data: { ...data, shortcuts: [] }, localIcons: {} };
+    let mode = 'auth',
+        writes = 0;
+    await ctx.route(davURL, route => {
+        if (route.request().method() === 'PUT') {
+            writes++;
+            return route.fulfill({ status: 412 });
+        }
+        if (mode === 'auth') return route.fulfill({ status: 401 });
+        if (mode === 'offline') return route.abort();
+        if (mode === 'broken') return route.fulfill({ json: { version: 2, data: null } });
+        return route.fulfill({ json: server, headers: { ETag: mode === 'weak' ? 'W/"rev"' : '"rev"' } });
+    });
+    await syncSettings(page);
+    const waitError = key =>
+        page.waitForFunction(key => document.querySelector('#syncStatus').textContent === I18N.t(key), key);
+    for (const [state, key] of [
+        ['auth', 'syncAuthFailed'],
+        ['offline', 'syncNetworkError'],
+        ['broken', 'syncInvalid'],
+    ]) {
+        mode = state;
+        await page.click('#previewSync');
+        await waitError(key);
+    }
+    mode = 'weak';
+    await page.click('#previewSync');
+    await page.waitForSelector('#dataPreview[open]');
+    assert.equal(await page.locator('[data-action=upload],[data-action=both]').count(), 0);
+    await page.click('[data-action=cancel]');
+    mode = 'conflict';
+    page.on('dialog', d => d.accept());
+    await page.click('#previewSync');
+    await page.click('[data-action=both]');
+    await waitError('syncConflict');
+    assert.equal(writes, 1);
+    assert.deepEqual(await read(page), data);
+});
+
+test('WebDAV 上传期间本机发生修改时保留新数据并明确提示部分完成', async t => {
+    const { ctx, page } = await profile(t);
+    const server = { version: 2, data: await read(page), localIcons: {} };
+    server.data.widgets = [{ id: 'n', categoryId: 'home', type: 'note', data: { content: 'remote' } }];
+    await ctx.route(davURL, async route => {
+        if (route.request().method() === 'GET')
+            return route.fulfill({ json: server, headers: { ETag: '"rev"' } });
+        await page.evaluate(() => Settings.change({ showSeconds: true }));
+        return route.fulfill({ status: 204 });
+    });
+    await syncSettings(page);
+    page.on('dialog', d => d.accept());
+    await page.click('#previewSync');
+    await page.click('[data-action=both]');
+    await page.waitForFunction(
+        () => document.querySelector('#syncStatus').textContent === I18N.t('syncPartial')
+    );
+    const local = await read(page);
+    assert.equal(local.settings.showSeconds, true);
+    assert.equal(local.widgets.length, 0);
+});

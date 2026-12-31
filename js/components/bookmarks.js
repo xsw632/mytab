@@ -105,8 +105,12 @@ const BookmarkImport = {
 
     async readBrowser(api) {
         const permission = { permissions: ['bookmarks'] };
-        const existing = await api.permissions.contains(permission);
-        if (!existing && !(await api.permissions.request(permission))) return null;
+        // 请求在按钮点击的同步调用栈内发出，记录原授权用于读取后的清理。
+        const [existing, granted] = await Promise.all([
+            api.permissions.contains(permission),
+            api.permissions.request(permission),
+        ]);
+        if (!granted) return null;
         try {
             return this.fromTree(await api.bookmarks.getTree());
         } finally {

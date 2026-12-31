@@ -631,3 +631,46 @@ button:disabled {
 #previewHeading {
   overflow-wrap: anywhere;
 }
+
+#syncSettings summary {
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 10px 0;
+}
+#syncSettings .data-hint {
+  margin: 8px 0 14px;
+}
+#syncSettings input {
+  width: 100%;
+  border: 1px solid var(--border-color);
+  background: var(--surface-hover);
+  font: inherit;
+  color: var(--text-primary);
+  padding: 10px;
+  border-radius: var(--radius-md);
+}
+#syncSettings input:focus {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 1px;
+}
+.sync-auth {
+  display: grid;
+  gap: 0 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+}
+#syncSettings input::placeholder {
+  color: var(--text-muted);
+}
+#syncStatus[data-error='true'] {
+  color: var(--danger, #b91c1c);
+}
+.setting-row {
+  gap: 10px;
+}
+.setting-row select {
+  max-width: 60%;
+}
+.settings-group summary:focus-visible {
+  outline-offset: 0;
+}

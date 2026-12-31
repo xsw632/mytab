@@ -340,6 +340,7 @@ const Settings = {
         // 备份与恢复
         BackupReminder.bind();
         BookmarkImport.bind();
+        SyncPanel.bind(settingsModal);
         const exportBtn = document.getElementById('exportDataBtn');
         exportBtn?.addEventListener('click', () => this.exportData());
 
