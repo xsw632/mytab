@@ -168,4 +168,12 @@ I18N.dict.it = {
     archiveDone: 'Archivia completate',
     todoArchive: 'Archiviate',
     restoreTodo: 'Ripristina',
+    themeLabel: 'Tema',
+    themeSystem: 'Sistema',
+    themeLight: 'Chiaro',
+    themeDark: 'Scuro',
+    wallpaperShade: 'Oscuramento sfondo',
+    shadeLow: 'Basso',
+    shadeMedium: 'Medio',
+    shadeHigh: 'Alto',
 };

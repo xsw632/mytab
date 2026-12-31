@@ -76,6 +76,8 @@ const Storage = {
             clockFormat: '24',
             showSeconds: false,
             language: 'zh_CN',
+            theme: 'system',
+            wallpaperShade: 'medium',
             showSidebar: true,
             showClock: true,
             showSearch: true,
@@ -127,6 +129,13 @@ const Storage = {
 
     isValidData(data) {
         if (!isRecord(data) || !isRecord(data.settings)) return false;
+        if ('theme' in data.settings && !['system', 'light', 'dark'].includes(data.settings.theme))
+            return false;
+        if (
+            'wallpaperShade' in data.settings &&
+            !['low', 'medium', 'high'].includes(data.settings.wallpaperShade)
+        )
+            return false;
         for (const [key, value] of Object.entries(this.defaults.settings)) {
             if (key in data.settings && typeof data.settings[key] !== typeof value) return false;
         }

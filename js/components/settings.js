@@ -92,6 +92,7 @@ const Settings = {
      * 应用设置
      */
     applySettings({ skipWallpaper = false } = {}) {
+        Theme.apply(this.settings);
         // 应用壁纸（启动时 App.init 已提前应用则跳过，避免重复）
         if (!skipWallpaper) {
             this.applyWallpaper();
@@ -131,7 +132,6 @@ const Settings = {
      */
     async applyWallpaper() {
         const wallpaperEl = document.getElementById('wallpaper');
-        const overlayEl = document.querySelector('.overlay');
 
         if (!wallpaperEl) return;
 
@@ -147,12 +147,8 @@ const Settings = {
         // 重置样式
         wallpaperEl.style.cssText = '';
 
-        if (!wpUrl) {
-            overlayEl.style.background = 'rgba(248, 250, 252, 0.95)';
-            return;
-        }
+        if (!wpUrl) return;
 
-        overlayEl.style.background = 'rgba(15, 23, 42, 0.15)';
         if (wpUrl.startsWith('linear-gradient') || wpUrl.startsWith('radial-gradient')) {
             // 渐变
             wallpaperEl.style.background = wpUrl;
@@ -180,7 +176,6 @@ const Settings = {
                         // 离线且没有缓存，使用默认背景
                         Log.debug('Offline and no cached wallpaper, using default');
                         document.body.classList.remove('has-wallpaper');
-                        overlayEl.style.background = 'rgba(248, 250, 252, 0.95)';
                         return;
                     }
                 } catch (e) {
@@ -219,6 +214,8 @@ const Settings = {
      * 更新设置表单
      */
     updateSettingsForm() {
+        document.getElementById('themeSelect').value = this.settings.theme || 'system';
+        document.getElementById('wallpaperShade').value = this.settings.wallpaperShade || 'medium';
         const clockFormat = document.getElementById('clockFormat');
         const showSeconds = document.getElementById('showSeconds');
         const defaultEngine = document.getElementById('defaultSearchEngine');
@@ -323,6 +320,8 @@ const Settings = {
         });
 
         const fields = {
+            themeSelect: 'theme',
+            wallpaperShade: 'wallpaperShade',
             clockFormat: 'clockFormat',
             showSeconds: 'showSeconds',
             defaultSearchEngine: 'searchEngine',

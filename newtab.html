@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="css/dialogs.css" />
     <link rel="stylesheet" href="css/responsive.css" />
     <link rel="stylesheet" href="css/pickers.css" />
+    <link rel="stylesheet" href="css/theme.css" />
   </head>
 
   <body class="preload">
@@ -215,6 +216,22 @@
                 data-i18n-placeholder="customWallpaperPlaceholder"
               />
               <button class="btn-primary" id="applyCustomWallpaper" data-i18n="apply">应用</button>
+            </div>
+            <div class="setting-row">
+              <label for="themeSelect" data-i18n="themeLabel"></label>
+              <select id="themeSelect">
+                <option value="system" data-i18n="themeSystem"></option>
+                <option value="light" data-i18n="themeLight"></option>
+                <option value="dark" data-i18n="themeDark"></option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="wallpaperShade" data-i18n="wallpaperShade"></label>
+              <select id="wallpaperShade">
+                <option value="low" data-i18n="shadeLow"></option>
+                <option value="medium" data-i18n="shadeMedium"></option>
+                <option value="high" data-i18n="shadeHigh"></option>
+              </select>
             </div>
           </div>
 
@@ -586,6 +603,7 @@
     <script src="js/core/db.js"></script>
     <script src="js/core/backup.js"></script>
     <script src="js/components/dom.js"></script>
+    <script src="js/components/theme.js"></script>
     <script src="js/widgets/todo-manager.js"></script>
     <script src="js/components/undo.js"></script>
     <script src="js/components/local-search.js"></script>

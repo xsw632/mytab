@@ -11,6 +11,9 @@ const LocalSearch = {
         this.list = document.getElementById('shortcutResults');
         this.button.addEventListener('click', () => this.toggle(!this.active));
         this.input.addEventListener('focus', () => this.refresh());
+        this.input.addEventListener('click', () => {
+            if (this.panel.hidden) this.refresh();
+        });
         this.input.addEventListener('input', () => this.refresh());
         this.input.addEventListener('keydown', e => {
             if (e.isComposing || e.keyCode === 229) return;

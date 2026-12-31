@@ -163,4 +163,12 @@ I18N.dict.zh_CN = {
     archiveDone: '归档已完成项',
     todoArchive: '已归档',
     restoreTodo: '恢复',
+    themeLabel: '界面主题',
+    themeSystem: '跟随系统',
+    themeLight: '浅色',
+    themeDark: '深色',
+    wallpaperShade: '壁纸遮罩',
+    shadeLow: '轻柔',
+    shadeMedium: '标准',
+    shadeHigh: '较暗',
 };

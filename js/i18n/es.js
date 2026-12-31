@@ -168,4 +168,12 @@ I18N.dict.es = {
     archiveDone: 'Archivar tareas completadas',
     todoArchive: 'Archivadas',
     restoreTodo: 'Restaurar',
+    themeLabel: 'Tema',
+    themeSystem: 'Sistema',
+    themeLight: 'Claro',
+    themeDark: 'Oscuro',
+    wallpaperShade: 'Atenuación del fondo',
+    shadeLow: 'Baja',
+    shadeMedium: 'Media',
+    shadeHigh: 'Alta',
 };

@@ -1247,3 +1247,49 @@ test('管理待办可编辑、折叠、归档、恢复和撤销删除，跨页�
     assert.equal(items[1].done, false);
     assert.equal(items[1].scope, 'week');
 });
+
+test('主题实时跟随系统，手动模式及遮罩持久化，弹窗与窄屏保持可用', async t => {
+    const { page, ctx } = await profile(t);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForSelector('html[data-theme=dark]');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForSelector('html[data-theme=light]');
+    await page.click('#settingsBtn');
+    await page.selectOption('#themeSelect', 'dark');
+    await page.waitForSelector('html[data-theme=dark]');
+    await page.selectOption('#wallpaperShade', 'high');
+    await page.waitForSelector('html[data-shade=high]');
+    await page.click('[data-id=gradient1]');
+    await page.waitForSelector('body.has-wallpaper');
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await ready(page);
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
+    assert.match(
+        await page.locator('.overlay').evaluate(el => getComputedStyle(el).backgroundColor),
+        /0\.75/
+    );
+    const popup = await openPopup();
+    async function openPopup() {
+        const p = await ctx.newPage();
+        await p.goto(new URL('popup.html', page.url()).href);
+        await p.waitForSelector('html[data-theme=dark]');
+        return p;
+    }
+    await popup.close();
+    await page.click('#localMode');
+    for (const width of [375, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.screenshot({ animations: 'disabled' });
+        assert.ok(await page.locator('#localPanel').isVisible());
+        assert.equal(
+            await page.evaluate(() =>
+                ['.search-box', '#localPanel', '.content'].some(s => {
+                    const el = document.querySelector(s);
+                    return el.scrollWidth > el.clientWidth + 1;
+                })
+            ),
+            false
+        );
+    }
+});

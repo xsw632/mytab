@@ -168,4 +168,12 @@ I18N.dict.de = {
     archiveDone: 'Erledigte archivieren',
     todoArchive: 'Archiviert',
     restoreTodo: 'Wiederherstellen',
+    themeLabel: 'Design',
+    themeSystem: 'System',
+    themeLight: 'Hell',
+    themeDark: 'Dunkel',
+    wallpaperShade: 'Hintergrund abdunkeln',
+    shadeLow: 'Leicht',
+    shadeMedium: 'Mittel',
+    shadeHigh: 'Stark',
 };

@@ -168,4 +168,12 @@ I18N.dict.ja = {
     archiveDone: '完了した項目をアーカイブ',
     todoArchive: 'アーカイブ済み',
     restoreTodo: '復元',
+    themeLabel: 'テーマ',
+    themeSystem: 'システム',
+    themeLight: 'ライト',
+    themeDark: 'ダーク',
+    wallpaperShade: '壁紙の暗さ',
+    shadeLow: '弱',
+    shadeMedium: '中',
+    shadeHigh: '強',
 };

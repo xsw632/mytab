@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // 按用户设置应用界面语言
+    Theme.apply(data.settings);
     if (window.I18N) I18N.apply(data.settings?.language);
 
     // 更新统计

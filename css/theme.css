@@ -1,0 +1,118 @@
+/* 新标签页和工具栏弹窗共享的主题色。 */
+:root {
+  color-scheme: light;
+  --primary-color: #5457d6;
+  --primary-hover: #4246be;
+  --text-secondary: #53647a;
+  --text-muted: #617187;
+  --shade: 0.54;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #101522;
+  --surface: #1b2233;
+  --surface-hover: #293249;
+  --text-primary: #f1f5ff;
+  --text-secondary: #c3cde0;
+  --text-muted: #aab8ce;
+  --border-color: #3c4861;
+  --primary-color: #b7baff;
+  --primary-hover: #d2d5ff;
+  --primary-light: #353d69;
+  --danger: #ffabab;
+  --shade: 0.65;
+}
+[data-shade='low'] .overlay {
+  --shade: 0.26;
+}
+[data-shade='high'] .overlay {
+  --shade: 0.75;
+}
+.overlay {
+  background: var(--background);
+}
+.has-wallpaper .overlay {
+  background: rgb(6 13 28 / var(--shade));
+}
+[data-shade='low'] .has-wallpaper :is(.shortcut-name, .shortcuts-header h3, .clock-section) {
+  background: rgb(6 13 28 / 0.48);
+  border-radius: 10px;
+  padding-inline: 6px;
+}
+[data-theme='dark'] :is(.widget-card, .widget-title, .widget-body, .widget-action, .todo-inline-input) {
+  color: var(--text-primary);
+}
+[data-theme='dark']
+  :is(
+    .widget-card,
+    .todo-inline-input,
+    .category-selector,
+    .category-selector option,
+    .popup-body,
+    .btn-open
+  ) {
+  background: var(--surface);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+[data-theme='dark'] :is(.stat-label, .wx-meta, .note-placeholder, .cal-head, .cal-meta) {
+  color: var(--text-secondary);
+}
+[data-theme='dark'] :is(.stat-value, .popup-container .btn-open) {
+  color: var(--text-primary);
+}
+[data-theme='dark'] .stat-row {
+  border-color: var(--border-color);
+}
+[data-theme='dark'] body:has(.popup-container) {
+  background: linear-gradient(135deg, #292e51, #191e30);
+}
+[data-theme='dark']
+  :is(.widget-action, .cal-cell:not(.empty), .note-content code, .context-menu-item.danger:hover) {
+  background: var(--surface-hover);
+  border-color: var(--border-color);
+}
+[data-theme='dark'] :is(.cal-cell.today, .widget-action:hover) {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+}
+[data-theme='dark'] :is(.btn-primary, .search-btn) {
+  background: #5457d6;
+  color: white;
+}
+[data-theme='dark'] :is(.btn-primary, .search-btn):hover {
+  background: #484bc3;
+}
+[data-theme='dark'] .context-menu-item.danger {
+  color: var(--danger);
+}
+[data-theme='dark'] :is(.form-group input, .custom-wallpaper input) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+[data-theme='dark'] .wallpaper-option.none {
+  color: #334155;
+}
+[data-theme='dark'] .shortcut-card:not(.btn-add-shortcut) .shortcut-icon:has(img) {
+  background: #f8fafc;
+}
+:focus-visible:not(.search-input) {
+  outline: 2px solid var(--primary-hover);
+  outline-offset: 2px;
+}
+.search-box:has(.search-input:focus-visible) {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+.search-box .search-input:focus-visible {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -165,4 +165,12 @@ I18N.dict.en = {
     archiveDone: 'Archive completed',
     todoArchive: 'Archived',
     restoreTodo: 'Restore',
+    themeLabel: 'Theme',
+    themeSystem: 'System',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    wallpaperShade: 'Wallpaper dimming',
+    shadeLow: 'Low',
+    shadeMedium: 'Medium',
+    shadeHigh: 'High',
 };

@@ -164,4 +164,12 @@ I18N.dict.ko = {
     archiveDone: '완료 항목 보관',
     todoArchive: '보관함',
     restoreTodo: '복원',
+    themeLabel: '테마',
+    themeSystem: '시스템 설정',
+    themeLight: '라이트',
+    themeDark: '다크',
+    wallpaperShade: '배경 어둡게',
+    shadeLow: '약하게',
+    shadeMedium: '보통',
+    shadeHigh: '강하게',
 };

@@ -168,4 +168,12 @@ I18N.dict.fr = {
     archiveDone: 'Archiver les tâches terminées',
     todoArchive: 'Archivées',
     restoreTodo: 'Restaurer',
+    themeLabel: 'Thème',
+    themeSystem: 'Système',
+    themeLight: 'Clair',
+    themeDark: 'Sombre',
+    wallpaperShade: 'Assombrir le fond',
+    shadeLow: 'Faible',
+    shadeMedium: 'Moyen',
+    shadeHigh: 'Fort',
 };
