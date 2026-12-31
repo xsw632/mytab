@@ -338,6 +338,7 @@ const Settings = {
         }
 
         // 备份与恢复
+        BackupReminder.bind();
         const exportBtn = document.getElementById('exportDataBtn');
         exportBtn?.addEventListener('click', () => this.exportData());
 
@@ -347,7 +348,7 @@ const Settings = {
         importInput?.addEventListener('change', async () => {
             const file = importInput.files?.[0];
             importInput.value = '';
-            if (file) await this.importData(file);
+            if (file) await Backup.importData(file, { preview: true });
         });
     },
 };

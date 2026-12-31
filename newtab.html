@@ -303,6 +303,15 @@
           <!-- 备份与恢复 -->
           <div class="settings-group">
             <h3 data-i18n="backupRestore">备份与恢复</h3>
+            <div class="setting-row">
+              <label for="reminderDays" data-i18n="backupReminder"></label>
+              <select id="reminderDays">
+                <option value="0" data-i18n="reminderOff"></option>
+                <option value="7" data-i18n="reminderWeek"></option>
+                <option value="30" data-i18n="reminderMonth"></option>
+              </select>
+            </div>
+            <p id="lastBackup" class="data-hint"></p>
             <div class="setting-row backup-row">
               <button class="btn-secondary" id="exportDataBtn" data-i18n="exportData">导出数据</button>
               <button class="btn-secondary" id="importDataBtn" data-i18n="importData">导入数据</button>
@@ -587,6 +596,37 @@
         </div>
       </div>
     </dialog>
+    <aside id="backupNotice" hidden>
+      <span data-i18n="backupDue"></span>
+      <button class="btn-secondary" id="snoozeBackup" data-i18n="remindLater"></button>
+      <button class="btn-primary" id="backupNow" data-i18n="exportData"></button>
+    </aside>
+    <dialog class="modal-overlay" id="dataPreview" aria-labelledby="previewHeading">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="previewHeading"></h2>
+          <button class="btn-close" data-i18n-title="close">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p class="data-hint" id="previewSource"></p>
+          <dl id="previewCounts"></dl>
+          <p id="previewDetail"></p>
+          <button class="btn-secondary" id="exportCurrent" data-i18n="exportCurrent"></button>
+          <div class="form-actions" id="previewActions"></div>
+        </div>
+      </div>
+    </dialog>
     <div id="undoStack" aria-live="polite"></div>
     <script src="js/core/log.js"></script>
     <script src="js/i18n/index.js"></script>
@@ -600,9 +640,12 @@
     <script src="js/i18n/ko.js"></script>
     <script src="js/core/items.js"></script>
     <script src="js/core/storage.js"></script>
+    <script src="js/core/merge.js"></script>
     <script src="js/core/db.js"></script>
     <script src="js/core/backup.js"></script>
     <script src="js/components/dom.js"></script>
+    <script src="js/components/backup-reminder.js"></script>
+    <script src="js/components/data-preview.js"></script>
     <script src="js/components/theme.js"></script>
     <script src="js/widgets/todo-manager.js"></script>
     <script src="js/components/undo.js"></script>

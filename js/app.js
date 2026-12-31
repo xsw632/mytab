@@ -123,6 +123,7 @@ const App = {
         if (widgetsChanged || languageChanged) TodoManager.refresh();
         Categories.currentCategory = category;
         if (languageChanged || categoriesChanged || shortcutsChanged) LocalSearch.refresh();
+        if (languageChanged) BackupReminder.refresh();
 
         if (
             languageChanged ||

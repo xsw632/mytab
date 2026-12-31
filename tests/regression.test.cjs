@@ -58,12 +58,14 @@ async function addShortcut(page, name, emoji = false) {
 }
 
 async function importAndReload(page, buffer) {
-    const loaded = page.waitForEvent('domcontentloaded');
     await page.setInputFiles('#importFileInput', {
         name: 'backup.json',
         mimeType: 'application/json',
         buffer,
     });
+    await page.waitForSelector('#dataPreview[open]');
+    const loaded = page.waitForEvent('domcontentloaded');
+    await page.click('#previewActions [data-action=replace]');
     await loaded;
     await ready(page);
 }
@@ -1292,4 +1294,102 @@ test('主题实时跟随系统，手动模式及遮罩持久化，弹窗与窄�
             false
         );
     }
+});
+
+test('备份预览允许先导出和取消，合并保留已有图标并阻止过期预览覆盖数据', async t => {
+    const { page, ctx } = await profile(t);
+    const other = await openTab(ctx, page.url());
+    await page.bringToFront();
+    await page.evaluate(async () => {
+        const blob = await (await fetch('images/icon16.png')).blob();
+        await ImageDB.saveImage('local-same', blob);
+        await App.commit(['shortcuts'], data => {
+            data.shortcuts[0].icon = 'local-same';
+        });
+    });
+    const data = await read(page);
+    const incoming = structuredClone(data);
+    incoming.shortcuts.push({
+        ...incoming.shortcuts[0],
+        id: 'new',
+        name: 'New',
+        url: 'https://example.test',
+    });
+    incoming.settings.language = 'en';
+    const file = {
+        name: 'mytab.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(
+            JSON.stringify({
+                version: 2,
+                data: incoming,
+                localIcons: { 'local-same': 'data:image/png;base64,' + png.toString('base64') },
+            })
+        ),
+    };
+    const preview = async () => {
+        await page.setInputFiles('#importFileInput', file);
+        await page.waitForSelector('#dataPreview[open]');
+    };
+    await preview();
+    assert.deepEqual(await page.locator('#previewCounts dd').allTextContents(), ['1', '7', '0', '1']);
+    const download = page.waitForEvent('download');
+    await page.click('#exportCurrent');
+    assert.deepEqual(JSON.parse(fs.readFileSync(await (await download).path())).data, data);
+    await page.click('[data-action=cancel]');
+    assert.deepEqual(await read(page), data);
+    await preview();
+    await other.evaluate(() => Settings.change({ showSeconds: true }));
+    const dialogs = [];
+    page.on('dialog', async d => {
+        dialogs.push(d.type());
+        await d.accept();
+    });
+    await page.click('[data-action=replace]');
+    await page.waitForFunction(() => Settings.settings.showSeconds);
+    assert.equal((await read(page)).settings.showSeconds, true);
+    assert.deepEqual(dialogs, ['confirm', 'alert']);
+    for (let n = 0; n < 2; n++) {
+        await preview();
+        const loaded = page.waitForEvent('domcontentloaded');
+        await page.click('[data-action=merge]');
+        await loaded;
+        await ready(page);
+        const merged = await read(page);
+        assert.equal(merged.shortcuts.length, 7);
+        assert.equal(merged.settings.language, 'zh_CN');
+        assert.equal(merged.shortcuts[0].icon, 'local-same');
+        assert.notEqual(merged.shortcuts[6].icon, 'local-same');
+        assert.equal(
+            await page.evaluate(async () => {
+                await ImageDB.init();
+                return new Promise(resolve => {
+                    const request = ImageDB.db.transaction('images').objectStore('images').getAllKeys();
+                    request.onsuccess = () =>
+                        resolve(request.result.filter(k => k.startsWith('local-')).length);
+                });
+            }),
+            2
+        );
+    }
+});
+
+test('本机提醒默认关闭，延期和导出更新时间，提醒配置不写入备份', async t => {
+    const { page } = await profile(t);
+    assert.equal(await page.isVisible('#backupNotice'), false);
+    await page.click('#settingsBtn');
+    await page.selectOption('#reminderDays', '7');
+    await page.keyboard.press('Escape');
+    await page.click('#snoozeBackup');
+    await page.reload();
+    await ready(page);
+    assert.equal(await page.isVisible('#backupNotice'), false);
+    await page.evaluate(() => BackupReminder.save({ snooze: Date.now() - 1 }));
+    const download = page.waitForEvent('download');
+    await page.click('#backupNow');
+    const data = JSON.parse(fs.readFileSync(await (await download).path())).data;
+    assert.equal('reminderDays' in data.settings, false);
+    assert.equal(await page.isVisible('#backupNotice'), false);
+    await page.evaluate(() => BackupReminder.save({ last: Date.now() - 8 * 86400000 }));
+    assert.equal(await page.isVisible('#backupNotice'), true);
 });

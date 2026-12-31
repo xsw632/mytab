@@ -200,3 +200,32 @@ test('HTML、脚本中引用的界面文案和动态壁纸名称都有翻译', (
     }
     for (const { id } of Settings.wallpapers) if (id.startsWith('landscape')) requireKey(id);
 });
+
+test('合并按网址、分类名和组件内容去重，重映射冲突 ID，保留已有顺序和设置', () => {
+    const merge = vm.runInContext('DataMerge', tab.context);
+    const current = structuredClone(Storage.defaults);
+    current.categories.push({ id: 'old', name: 'Work', icon: 'W' });
+    current.widgets.push({ id: 'n', type: 'note', data: { content: 'A' }, categoryId: 'old', order: 4 });
+    const incoming = structuredClone(current);
+    incoming.settings.language = 'en';
+    incoming.categories[1].id = 'different';
+    incoming.widgets[0].categoryId = 'different';
+    incoming.widgets[0].data.content = 'B';
+    incoming.shortcuts = [
+        { ...incoming.shortcuts[0], url: 'https://www.google.com/' },
+        { ...incoming.shortcuts[1], url: 'https://other.test', order: 3, categoryId: 'different' },
+    ];
+    const before = structuredClone(current);
+    const result = merge.combine(current, incoming);
+    assert.deepEqual(current, before);
+    assert.deepEqual(structuredClone(result.added), { categories: 0, shortcuts: 1, widgets: 1 });
+    assert.equal(result.data.settings.language, current.settings.language);
+    assert.equal(result.data.shortcuts.at(-1).categoryId, 'old');
+    assert.equal(result.data.shortcuts.at(-1).order, 5);
+    assert.equal(result.data.widgets.at(-1).order, 6);
+    assert.ok(Storage.isValidData(result.data));
+    assert.deepEqual(
+        structuredClone(merge.combine(result.data, incoming).data),
+        structuredClone(result.data)
+    );
+});

@@ -570,3 +570,64 @@ button:disabled {
   white-space: nowrap;
   font-size: 12px;
 }
+
+.data-hint {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#backupNotice:not([hidden]) {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100vw - 100px);
+  padding: 10px 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+}
+#previewCounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 6px;
+  margin: 14px 0;
+}
+#previewCounts div {
+  padding: 10px;
+  background: var(--surface-hover);
+  border-radius: 10px;
+}
+#previewCounts dt {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+#previewCounts dd {
+  font-size: 22px;
+  font-weight: 600;
+}
+#previewDetail {
+  white-space: pre-line;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+#previewActions,
+.backup-row {
+  flex-wrap: wrap;
+}
+#exportCurrent {
+  margin-top: 14px;
+}
+#previewHeading {
+  overflow-wrap: anywhere;
+}
