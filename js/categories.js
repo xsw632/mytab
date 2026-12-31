@@ -216,12 +216,12 @@ const Categories = {
 
         if (categoryId) {
             const cat = this.categories.find(c => c.id === categoryId);
-            if (cat) {
-                title.textContent = t('categoryEditTitle', '✏️ 编辑分类');
-                idInput.value = categoryId;
-                nameInput.value = cat.name;
-                iconInput.value = cat.icon;
-            }
+            if (!cat) return;
+            this.editing = structuredClone(cat);
+            title.textContent = t('categoryEditTitle', '✏️ 编辑分类');
+            idInput.value = categoryId;
+            nameInput.value = cat.name;
+            iconInput.value = cat.icon;
         } else {
             title.textContent = t('categoryAddTitle', '➕ 添加分类');
             idInput.value = '';
@@ -276,15 +276,11 @@ const Categories = {
         }
 
         const id = idInput.value;
-        const saved = await App.commit(['categories'], data => {
-            if (id) {
-                const category = data.categories.find(c => c.id === id);
-                if (!category || category.isDefault) throw new Error('Category unavailable');
-                Object.assign(category, { name, icon });
-            } else {
+        const saved = id
+            ? await App.commitEdit('categories', this.editing, { name, icon })
+            : await App.commit(['categories'], data => {
                 data.categories.push({ id: Storage.generateId(), name, icon, isDefault: false });
-            }
-        });
+            });
         if (saved) this.hideModal();
     },
 

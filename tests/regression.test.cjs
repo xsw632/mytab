@@ -427,3 +427,112 @@ test('本地预览模式在批量写入中途失败时回滚全部已写键', as
     assert.equal(result, 'QuotaExceededError');
     assert.deepEqual(await read(page), before);
 });
+
+async function saveItem(page) {
+    await page.click('#saveShortcut');
+    await page.waitForSelector('#shortcutModal.show', { state: 'detached' });
+}
+
+test('两页编辑同一便签时按字段合并，冲突可保留草稿或确认覆盖', async t => {
+    const { ctx, page } = await profile(t);
+    await page.evaluate(() => App.commit(['widgets'], data => data.widgets.push({
+        id: 'note', categoryId: 'home', type: 'note', title: '原题', data: { content: '初稿' }
+    })));
+    const other = await openTab(ctx, page.url());
+    const editBoth = () => Promise.all([page, other].map(p => p.click('.widget-card')));
+    await editBoth();
+    await page.fill('#widgetNoteContent', '定稿');
+    await other.fill('#widgetTitle', '新题');
+    await saveItem(page);
+    await other.waitForFunction(() => Shortcuts.widgets[0].data.content === '定稿');
+    await saveItem(other);
+    let [note] = (await read(page)).widgets;
+    assert.equal(note.data.content, '定稿');
+    assert.equal(note.title, '新题');
+
+    await page.waitForSelector('.widget-card[title="新题"]');
+    await editBoth();
+    await page.check('#widgetNotePinned');
+    await page.fill('#widgetNoteContent', '新正文');
+    await other.selectOption('#widgetSize', '4');
+    await saveItem(other);
+    await saveItem(page);
+    [note] = (await read(page)).widgets;
+    assert.equal(note.size, '4');
+    assert.deepEqual(note.data, { content: '新正文', pinned: true });
+
+    await other.waitForSelector('.widget-card .note-content:text("新正文")');
+    await editBoth();
+    await page.fill('#widgetNoteContent', '甲的正文');
+    await other.fill('#widgetNoteContent', '乙的草稿');
+    await saveItem(page);
+    const messages = [];
+    other.on('dialog', async d => {
+        messages.push(d.message());
+        if (messages.length === 1) await d.dismiss();
+        else await d.accept();
+    });
+    await other.click('#saveShortcut');
+    await other.waitForFunction(() => !Shortcuts.isSaving);
+    assert.match(messages[0], /甲的正文/);
+    assert.equal((await read(other)).widgets[0].data.content, '甲的正文');
+    assert.equal(await other.inputValue('#widgetNoteContent'), '乙的草稿');
+    assert.equal(await other.isVisible('#shortcutModal.show'), true);
+    await saveItem(other);
+    assert.equal((await read(other)).widgets[0].data.content, '乙的草稿');
+});
+
+test('两页编辑快捷方式与分类时只提交改动的字段', async t => {
+    const { ctx, page } = await profile(t);
+    await page.evaluate(() => App.commit(['categories'], data => data.categories.push({
+        id: 'work', name: 'Work', icon: 'W'
+    })));
+    const other = await openTab(ctx, page.url());
+    for (const p of [page, other]) await p.evaluate(() => Shortcuts.edit('2'));
+    await page.fill('#shortcutUrl', 'https://example.test/');
+    await page.click('.icon-option[data-type=emoji]');
+    await page.fill('#shortcutIcon', '🍎');
+    await other.fill('#shortcutName', 'New name');
+    await saveItem(page);
+    await saveItem(other);
+    const item = (await read(other)).shortcuts[1];
+    assert.deepEqual([item.name, item.url, item.icon], ['New name', 'https://example.test/', '🍎']);
+    for (const p of [page, other]) await p.evaluate(() => Categories.edit('work'));
+    await page.fill('#categoryName', 'New category');
+    await other.fill('#categoryIcon', 'N');
+    for (const p of [page, other]) {
+        await p.click('#saveCategory');
+        await p.waitForSelector('#categoryModal.show', { state: 'detached' });
+    }
+    const category = (await read(page)).categories[1];
+    assert.deepEqual([category.name, category.icon], ['New category', 'N']);
+});
+
+test('已有便签和待办锁定类型，新组件的默认标题随类型及语言变化', async t => {
+    const { page } = await profile(t);
+    await page.click('#addShortcutBtn');
+    await page.click('#addTabWidget');
+    await page.selectOption('#widgetType', 'todo');
+    await page.selectOption('#widgetType', 'calendar');
+    assert.equal(await page.inputValue('#widgetTitle'), '日历');
+    await page.fill('#widgetTitle', '我的便签');
+    await page.selectOption('#widgetType', 'note');
+    assert.equal(await page.inputValue('#widgetTitle'), '我的便签');
+    await page.fill('#widgetNoteContent', '不能丢失');
+    await saveItem(page);
+    await page.click('.widget-card');
+    assert.equal(await page.isDisabled('#widgetType'), true);
+    await page.fill('#widgetTitle', '改标题');
+    await saveItem(page);
+    assert.equal((await read(page)).widgets[0].data.content, '不能丢失');
+    await page.click('#addShortcutBtn');
+    await page.click('#addTabWidget');
+    assert.equal(await page.isEnabled('#widgetType'), true);
+    await page.selectOption('#widgetType', 'todo');
+    await saveItem(page);
+    await page.evaluate(() => Settings.change({ language: 'en' }));
+    await page.waitForSelector('.widget-card[data-type=todo][title=Todo]');
+    await page.click('.widget-card[data-type=todo] .widget-header');
+    assert.equal(await page.isDisabled('#widgetType'), true);
+    assert.equal(await page.inputValue('#widgetTitle'), 'Todo');
+});

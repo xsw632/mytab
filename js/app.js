@@ -56,6 +56,33 @@ const App = {
         return true;
     },
 
+    // 只提交用户实际改动的字段。确认框在释放写锁后显示，确认后重新检查最新值。
+    async commitEdit(key, original, draft, { fields = item => item, apply = Object.assign } = {}) {
+        const before = fields(original);
+        const changes = Object.fromEntries(Object.entries(draft).filter(([k, value]) => value !== before[k]));
+        let expected = before;
+        while (true) {
+            let conflict;
+            const saved = await this.commit([key], data => {
+                const item = data[key].find(entry => entry.id === original.id);
+                if (!item || item.type !== original.type || (key === 'categories' && item.isDefault)) {
+                    throw new Error('Edited item unavailable');
+                }
+                const current = fields(item);
+                const conflicts = Object.keys(changes).filter(k =>
+                    current[k] !== expected[k] && current[k] !== changes[k]);
+                if (conflicts.length) {
+                    conflict = { current, values: conflicts.map(k => current[k]) };
+                    return false;
+                }
+                apply(item, changes);
+            });
+            if (!conflict) return saved;
+            if (!confirm(I18N.t('editConflict') + '\n\n' + conflict.values.join('\n'))) return false;
+            expected = conflict.current;
+        }
+    },
+
     sync(data, selectCategory = false, widgetId = null) {
         const languageChanged = Settings.settings.language !== data.settings.language;
         const categoriesChanged = !sameData(Categories.categories, data.categories);

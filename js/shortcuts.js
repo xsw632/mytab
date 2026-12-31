@@ -846,9 +846,12 @@ const Shortcuts = {
             widgetTitle?.focus();
         });
 
+        widgetTitle?.addEventListener('input', () => {
+            widgetTitle.dataset.automatic = String(!widgetTitle.value.trim());
+        });
         widgetType?.addEventListener('change', () => {
             this.updateWidgetFieldVisibility(widgetType.value);
-            if (this.activeAddTab === 'widget' && widgetTitle && !widgetTitle.value.trim()) {
+            if (widgetTitle.dataset.automatic === 'true') {
                 widgetTitle.value = this.getDefaultWidgetTitle(widgetType.value);
             }
         });
@@ -1311,29 +1314,24 @@ const Shortcuts = {
                     return;
                 }
             }
-            let obsoleteKey;
-            const saved = await App.commit(['shortcuts'], data => {
-                if (id) {
-                    const existing = data.shortcuts.find(s => s.id === id);
-                    if (!existing) throw new Error('Shortcut unavailable');
-                    if (type === 'upload' && !uploadedKey && uploadInput.dataset.keep === 'true') {
-                        icon = existing.icon;
-                    }
-                    const oldIcon = existing.icon;
-                    Object.assign(existing, { name, url, icon });
-                    if (oldIcon?.startsWith('local-') && !data.shortcuts.some(s => s.icon === oldIcon)) {
-                        obsoleteKey = oldIcon;
-                    }
-                } else {
+            if (id && type === 'upload' && !uploadedKey && uploadInput.dataset.keep === 'true') {
+                icon = this.editingShortcut.icon;
+            }
+            const saved = id
+                ? await App.commitEdit('shortcuts', this.editingShortcut, { name, url, icon }, {
+                    fields: item => ({ name: item.name, url: item.url, icon: item.icon || 'auto' })
+                })
+                : await App.commit(['shortcuts'], data => {
                     if (!data.categories.some(c => c.id === categoryId)) throw new Error('Category unavailable');
                     data.shortcuts.push({
                         id: Storage.generateId(), name, url, icon, categoryId,
                         order: Storage.nextOrder(data, categoryId)
                     });
-                }
-            });
+                });
             // 等快捷方式持久化成功后再删除旧图。保存失败只回收刚上传的文件。
-            const unused = saved ? obsoleteKey : uploadedKey;
+            const oldIcon = id && this.editingShortcut.icon;
+            const obsolete = oldIcon && oldIcon.startsWith('local-') && !this.shortcuts.some(s => s.icon === oldIcon);
+            const unused = saved ? (obsolete && oldIcon) : uploadedKey;
             if (unused) ImageDB.deleteImage(unused).catch(console.error);
             if (saved) this.hideModal();
         } finally {
@@ -1364,7 +1362,7 @@ const Shortcuts = {
 
     async deleteWidget(id) {
         const widget = this.widgets.find(w => w.id === id);
-        const widgetName = widget?.title || (window.I18N ? I18N.t('widgetDefaultNote') : '小组件');
+        const widgetName = widget?.title || this.getDefaultWidgetTitle(widget?.type);
         const msg = window.I18N ? I18N.format('confirmDeleteWidget', { name: widgetName }) : `确定要删除 "${widget?.title || '小组件'}" 吗？`;
         if (confirm(msg)) {
             await App.commit(['widgets'], data => {
@@ -1375,6 +1373,28 @@ const Shortcuts = {
 
     editWidget(id) {
         this.showModal({ kind: 'widget', id });
+    },
+
+    // 只比较表单可编辑的标量，待办列表和天气缓存始终沿用锁内读到的版本。
+    widgetFields(widget) {
+        const values = { title: widget.title || '', size: String(widget.size || 8) };
+        if (widget.type === 'note') {
+            values.content = widget.data.content;
+            values.pinned = !!widget.data.pinned;
+        } else if (widget.type === 'weather') {
+            values.city = widget.data.city;
+        }
+        return values;
+    },
+
+    applyWidgetChanges(widget, patch) {
+        if ('title' in patch) widget.title = patch.title;
+        if ('size' in patch) widget.size = patch.size;
+        if ('content' in patch) widget.data.content = patch.content;
+        if ('pinned' in patch) widget.data.pinned = patch.pinned;
+        if ('city' in patch && patch.city !== widget.data.city) {
+            widget.data = { city: patch.city, last: null, lastFetched: null };
+        }
     },
 
     async saveWidget() {
@@ -1393,9 +1413,10 @@ const Shortcuts = {
         if (saveBtn) saveBtn.disabled = true;
 
         try {
-            const type = typeEl?.value || 'note';
+            const id = idInput.value;
+            const type = id ? this.editingWidget.type : typeEl.value;
             const size = (sizeEl?.value === '4') ? '4' : '8';
-            const title = (titleEl?.value || '').trim() || this.getDefaultWidgetTitle(type);
+            const title = titleEl.dataset.automatic === 'true' ? '' : titleEl.value.trim();
 
             let data = {};
             if (type === 'note') {
@@ -1421,25 +1442,19 @@ const Shortcuts = {
                 };
             }
 
-            const id = idInput.value;
             const categoryId = Categories.currentCategory;
-            const saved = await App.commit(['widgets'], latest => {
-                if (id) {
-                    const existing = latest.widgets.find(w => w.id === id);
-                    if (!existing) throw new Error('Widget unavailable');
-                    if (existing.type === type && (type === 'todo' ||
-                        (type === 'weather' && data.city === existing.data.city))) {
-                        data = existing.data;
-                    }
-                    Object.assign(existing, { type, size, title, data });
-                } else {
+            const widget = { type, size, title, data };
+            const saved = id
+                ? await App.commitEdit('widgets', this.editingWidget, this.widgetFields(widget), {
+                    fields: this.widgetFields, apply: this.applyWidgetChanges
+                })
+                : await App.commit(['widgets'], latest => {
                     if (!latest.categories.some(c => c.id === categoryId)) throw new Error('Category unavailable');
                     latest.widgets.push({
-                        id: Storage.generateId(), type, size, title, data, categoryId,
+                        id: Storage.generateId(), ...widget, categoryId,
                         order: Storage.nextOrder(latest, categoryId)
                     });
-                }
-            });
+                });
             // 渲染时会自动刷新未缓存的天气。
             if (saved) this.hideModal();
         } finally {
@@ -1494,9 +1509,11 @@ const Shortcuts = {
 
         // reset widget form
         if (widgetIdInput) widgetIdInput.value = '';
-        if (widgetType) widgetType.value = 'note';
+        widgetType.value = 'note';
+        widgetType.disabled = kind === 'widget' && !!id;
         if (widgetSize) widgetSize.value = '8';
-        if (widgetTitle) widgetTitle.value = '';
+        widgetTitle.value = '';
+        widgetTitle.dataset.automatic = 'true';
         if (widgetNote) widgetNote.value = '';
         if (widgetPinned) widgetPinned.checked = false;
         if (widgetCity) widgetCity.value = '';
@@ -1529,20 +1546,21 @@ const Shortcuts = {
         if (kind === 'widget') {
             if (id) {
                 const widget = this.widgets.find(w => w.id === id);
-                if (widget) {
-                    title.textContent = window.I18N ? I18N.t('editWidgetTitle') : '编辑小组件';
-                    if (widgetIdInput) widgetIdInput.value = widget.id;
-                    if (widgetType) widgetType.value = widget.type || 'note';
-                    if (widgetSize) widgetSize.value = (widget.size === '4' || widget.size === 4) ? '4' : '8';
-                    if (widgetTitle) widgetTitle.value = widget.title || this.getDefaultWidgetTitle(widget.type);
+                if (!widget) return;
+                this.editingWidget = structuredClone(widget);
+                title.textContent = window.I18N ? I18N.t('editWidgetTitle') : '编辑小组件';
+                if (widgetIdInput) widgetIdInput.value = widget.id;
+                if (widgetType) widgetType.value = widget.type || 'note';
+                if (widgetSize) widgetSize.value = (widget.size === '4' || widget.size === 4) ? '4' : '8';
+                widgetTitle.value = widget.title || this.getDefaultWidgetTitle(widget.type);
+                widgetTitle.dataset.automatic = String(!widget.title);
 
-                    this.updateWidgetFieldVisibility(widget.type || 'note');
-                    if (widget.type === 'note') {
-                        if (widgetNote) widgetNote.value = widget.data?.content || '';
-                        if (widgetPinned) widgetPinned.checked = widget.data?.pinned === true;
-                    } else if (widget.type === 'weather') {
-                        if (widgetCity) widgetCity.value = widget.data?.city || '';
-                    }
+                this.updateWidgetFieldVisibility(widget.type || 'note');
+                if (widget.type === 'note') {
+                    if (widgetNote) widgetNote.value = widget.data?.content || '';
+                    if (widgetPinned) widgetPinned.checked = widget.data?.pinned === true;
+                } else if (widget.type === 'weather') {
+                    if (widgetCity) widgetCity.value = widget.data?.city || '';
                 }
             } else {
                 title.textContent = window.I18N ? I18N.t('addWidgetTitle') : '添加小组件';
@@ -1556,48 +1574,48 @@ const Shortcuts = {
 
         if (id) {
             const shortcut = this.shortcuts.find(s => s.id === id);
-            if (shortcut) {
-                title.textContent = window.I18N ? I18N.t('editShortcutTitle') : '编辑快捷方式';
-                nameInput.value = shortcut.name;
-                urlInput.value = shortcut.url;
-                idInput.value = shortcut.id;
+            if (!shortcut) return;
+            this.editingShortcut = structuredClone(shortcut);
+            title.textContent = window.I18N ? I18N.t('editShortcutTitle') : '编辑快捷方式';
+            nameInput.value = shortcut.name;
+            urlInput.value = shortcut.url;
+            idInput.value = shortcut.id;
 
-                iconOptions.forEach(opt => opt.classList.remove('active'));
-                if (shortcut.icon?.startsWith('builtin:')) {
-                    builtinOption.hidden = false;
-                    builtinOption.dataset.icon = shortcut.icon;
-                    builtinOption.querySelector('img').src = this.getBuiltinIconUrl(shortcut.icon);
-                    builtinOption.classList.add('active');
-                    iconInput.value = shortcut.icon;
-                } else if (shortcut.icon === 'auto' || !shortcut.icon) {
-                    document.querySelector('.icon-option[data-type="auto"]').classList.add('active');
-                    iconInput.style.display = 'none';
-                    emojiPicker.style.display = 'none';
-                } else if (shortcut.icon.startsWith('http')) {
-                    document.querySelector('.icon-option[data-type="custom"]').classList.add('active');
-                    iconInput.value = shortcut.icon;
-                    iconInput.style.display = 'block';
-                    emojiPicker.style.display = 'none';
-                } else if (shortcut.icon.startsWith('local-')) {
-                    uploadInput.dataset.keep = 'true';
-                    document.querySelector('.icon-option[data-type="upload"]').classList.add('active');
-                    iconInput.style.display = 'none';
-                    emojiPicker.style.display = 'none';
-                    if (uploadPreview && previewImg) {
-                        uploadPreview.style.display = 'flex';
-                        ImageDB.getImage(shortcut.icon).then(blob => {
-                            if (blob && idInput.value === id && uploadInput.dataset.keep === 'true' && !uploadInput.files.length) {
-                                previewImg.src = ImageDB.getObjectUrl(shortcut.icon, blob);
-                            }
-                        });
-                    }
-                } else {
-                    document.querySelector('.icon-option[data-type="emoji"]').classList.add('active');
-                    iconInput.value = shortcut.icon;
-                    iconInput.style.display = 'block';
-                    emojiPicker.style.display = 'block';
-                    this.renderEmojiGrid('common');
+            iconOptions.forEach(opt => opt.classList.remove('active'));
+            if (shortcut.icon?.startsWith('builtin:')) {
+                builtinOption.hidden = false;
+                builtinOption.dataset.icon = shortcut.icon;
+                builtinOption.querySelector('img').src = this.getBuiltinIconUrl(shortcut.icon);
+                builtinOption.classList.add('active');
+                iconInput.value = shortcut.icon;
+            } else if (shortcut.icon === 'auto' || !shortcut.icon) {
+                document.querySelector('.icon-option[data-type="auto"]').classList.add('active');
+                iconInput.style.display = 'none';
+                emojiPicker.style.display = 'none';
+            } else if (shortcut.icon.startsWith('http')) {
+                document.querySelector('.icon-option[data-type="custom"]').classList.add('active');
+                iconInput.value = shortcut.icon;
+                iconInput.style.display = 'block';
+                emojiPicker.style.display = 'none';
+            } else if (shortcut.icon.startsWith('local-')) {
+                uploadInput.dataset.keep = 'true';
+                document.querySelector('.icon-option[data-type="upload"]').classList.add('active');
+                iconInput.style.display = 'none';
+                emojiPicker.style.display = 'none';
+                if (uploadPreview && previewImg) {
+                    uploadPreview.style.display = 'flex';
+                    ImageDB.getImage(shortcut.icon).then(blob => {
+                        if (blob && idInput.value === id && uploadInput.dataset.keep === 'true' && !uploadInput.files.length) {
+                            previewImg.src = ImageDB.getObjectUrl(shortcut.icon, blob);
+                        }
+                    });
                 }
+            } else {
+                document.querySelector('.icon-option[data-type="emoji"]').classList.add('active');
+                iconInput.value = shortcut.icon;
+                iconInput.style.display = 'block';
+                emojiPicker.style.display = 'block';
+                this.renderEmojiGrid('common');
             }
         } else {
             title.textContent = window.I18N ? I18N.t('addShortcutTitle') : '添加快捷方式';
