@@ -2,13 +2,22 @@
   "name": "mytab",
   "version": "2.2.1",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "description": "MyTab 新标签页扩展的开发工具配置（扩展本体无构建步骤、无运行时依赖）",
   "scripts": {
     "lint": "eslint js/",
-    "test": "node --test tests/regression.test.cjs"
+    "install:browser": "playwright-core install chromium",
+    "test": "node --test \"tests/*.test.cjs\"",
+    "test:regression": "node --test tests/regression.test.cjs"
   },
   "devDependencies": {
-    "eslint": "^10.6.0",
-    "globals": "^17.7.0"
+    "@eslint/js": "10.0.1",
+    "eslint": "10.6.0",
+    "fflate": "0.8.4",
+    "globals": "17.7.0",
+    "playwright-core": "1.56.1",
+    "prettier": "3.10.3"
   }
 }

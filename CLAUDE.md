@@ -32,4 +32,4 @@ MV3 浏览器新标签页扩展（Chrome/Edge），纯原生 JS，无框架、�
 
 - 不要改动 `.claude/`、`.codex/` 目录。
 - `theme-warm-preview.html` 是用户的实验文件，未经询问不要删除或修改（见 PLAN.md 任务 4.4）。
-- 不要引入框架、打包器或运行时依赖；devDependencies 仅限 PLAN.md 批次 4 明确列出的（ESLint 等）。
+- 扩展保持原生、无需构建、无运行时依赖。开发和测试工具按 PLAN.md 批次 6 与 package-lock.json 安装。

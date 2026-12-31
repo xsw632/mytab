@@ -2,10 +2,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { chromium } = require(require.resolve('playwright-core', { paths: [__dirname, os.homedir()] }));
+const { chromium } = require('playwright-core');
 
 const root = path.resolve(__dirname, '..');
 const png = fs.readFileSync(path.join(root, 'images/icon48.png'));
