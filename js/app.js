@@ -121,6 +121,7 @@ const App = {
         if (shortcutsChanged) Shortcuts.shortcuts = data.shortcuts;
         if (widgetsChanged) Shortcuts.widgets = data.widgets;
         Categories.currentCategory = category;
+        if (languageChanged || categoriesChanged || shortcutsChanged) LocalSearch.refresh();
 
         if (
             languageChanged ||
@@ -222,7 +223,6 @@ const App = {
      */
     bindEvents() {
         const getEl = id => document.getElementById(id);
-        const searchInput = getEl('searchInput');
         const searchBtn = getEl('searchBtn');
         const searchEngineSelector = getEl('searchEngineSelector');
         const searchEngineDropdown = getEl('searchEngineDropdown');
@@ -238,12 +238,7 @@ const App = {
         };
 
         // 搜索功能
-        searchInput?.addEventListener('keydown', e => {
-            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
-                this.doSearch();
-            }
-        });
-
+        LocalSearch.bind();
         searchBtn?.addEventListener('click', () => this.doSearch());
 
         // 搜索引擎选择器
@@ -324,6 +319,7 @@ const App = {
      * 执行搜索
      */
     doSearch() {
+        if (LocalSearch.active) return LocalSearch.open();
         const searchInput = document.getElementById('searchInput');
         const query = searchInput.value.trim();
 

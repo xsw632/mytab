@@ -151,4 +151,9 @@ I18N.dict.ko = {
     importData: '데이터 가져오기',
     importConfirm: '가져오면 현재 카테고리, 바로가기, 위젯, 설정을 덮어씁니다. 계속할까요?',
     importInvalid: '가져오기 실패: 유효한 MyTab 백업 파일이 아닙니다',
+    localMode: '로컬',
+    localSearch: '이름, URL 또는 카테고리 검색',
+    localSearchHint: '바로가기 검색 전환 (Alt+K)',
+    localResults: '결과 {count}개 · ↑↓ 선택 · Enter 열기 · Esc 나가기',
+    localEmpty: '결과 없음 · Esc로 나가기',
 };

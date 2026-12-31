@@ -1102,3 +1102,43 @@ test('本地图标保存期间打开另一条快捷方式，迟到的上传只�
     assert.equal(await page.isVisible('#shortcutModal.show'), true);
     assert.equal(await page.inputValue('#shortcutName'), '正在编辑另一条');
 });
+
+test('本地搜索跨分类组合匹配，选词与无结果均不请求网络，退出保留网页查询', async t => {
+    const { page, ctx } = await profile(t);
+    await page.evaluate(() =>
+        App.commit(['categories', 'shortcuts'], data => {
+            data.categories.push({ id: 'team', name: '设计', icon: 'A' });
+            for (const label of ['One', 'Two'])
+                data.shortcuts.push({
+                    id: label,
+                    name: 'Icon ' + label,
+                    url: 'https://design.test/' + label,
+                    categoryId: 'team',
+                    icon: '⭐',
+                });
+        })
+    );
+    const requests = [];
+    ctx.on('request', req => {
+        if (req.url().startsWith('http')) requests.push(req.url());
+    });
+    await page.fill('#searchInput', 'web');
+    await page.click('#localMode');
+    await page.fill('#searchInput', '本地专用词');
+    await page.press('#searchInput', 'Enter');
+    await page.click('#searchBtn');
+    assert.equal(await page.locator('#shortcutResults [role=option]').count(), 0);
+    await page.fill('#searchInput', 'ICON 设计 design.test');
+    assert.equal(await page.locator('#shortcutResults [role=option]').count(), 2);
+    await page.dispatchEvent('#searchInput', 'keydown', { key: 'Enter', isComposing: true });
+    await page.press('#searchInput', 'Escape');
+    assert.equal(await page.inputValue('#searchInput'), 'web');
+    await page.press('#searchInput', 'Alt+k');
+    await page.fill('#searchInput', '设计');
+    await page.press('#searchInput', 'ArrowDown');
+    await page.press('#searchInput', 'ArrowDown');
+    assert.equal(await page.innerText('[aria-selected=true] strong'), 'Icon Two');
+    assert.deepEqual(requests, []);
+    await page.press('#searchInput', 'Enter');
+    await page.waitForURL('https://design.test/Two');
+});

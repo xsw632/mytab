@@ -152,4 +152,9 @@ I18N.dict.en = {
     importConfirm:
         'Importing will overwrite your current categories, shortcuts, widgets and settings. Continue?',
     importInvalid: 'Import failed: not a valid MyTab backup file',
+    localMode: 'Local',
+    localSearch: 'Find by name, URL or category',
+    localSearchHint: 'Toggle shortcut search (Alt+K)',
+    localResults: '{count} results · ↑↓ Select · Enter Open · Esc Exit',
+    localEmpty: 'No matching shortcuts · Esc to exit',
 };

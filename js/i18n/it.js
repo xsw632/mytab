@@ -155,4 +155,9 @@ I18N.dict.it = {
     importConfirm:
         'L’importazione sovrascriverà categorie, scorciatoie, widget e impostazioni attuali. Continuare?',
     importInvalid: 'Importazione non riuscita: file di backup MyTab non valido',
+    localMode: 'Locale',
+    localSearch: 'Nome, URL o categoria',
+    localSearchHint: 'Cerca collegamenti (Alt+K)',
+    localResults: '{count} risultati · ↑↓ Seleziona · Invio Apri · Esc Indietro',
+    localEmpty: 'Nessun risultato · Esc per uscire',
 };

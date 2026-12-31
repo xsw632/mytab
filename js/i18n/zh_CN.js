@@ -150,4 +150,9 @@ I18N.dict.zh_CN = {
     importData: '导入数据',
     importConfirm: '导入将覆盖当前的分类、快捷方式、小组件和设置，确定继续吗？',
     importInvalid: '导入失败：不是有效的 MyTab 备份文件',
+    localMode: '本地',
+    localSearch: '查找名称、网址或分类',
+    localSearchHint: '切换本地快捷方式搜索 (Alt+K)',
+    localResults: '{count} 个结果 · ↑↓ 选择 · 回车打开 · Esc 返回',
+    localEmpty: '没有匹配的快捷方式 · Esc 返回',
 };

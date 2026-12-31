@@ -155,4 +155,9 @@ I18N.dict.de = {
     importConfirm:
         'Beim Import werden aktuelle Kategorien, Verknüpfungen, Widgets und Einstellungen überschrieben. Fortfahren?',
     importInvalid: 'Import fehlgeschlagen: keine gültige MyTab-Sicherungsdatei',
+    localMode: 'Lokal',
+    localSearch: 'Name, URL oder Kategorie',
+    localSearchHint: 'Verknüpfungen suchen (Alt+K)',
+    localResults: '{count} Treffer · ↑↓ Auswählen · Enter Öffnen · Esc Zurück',
+    localEmpty: 'Keine Treffer · Esc zum Verlassen',
 };

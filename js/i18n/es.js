@@ -155,4 +155,9 @@ I18N.dict.es = {
     importConfirm:
         'La importación sobrescribirá tus categorías, accesos directos, widgets y ajustes actuales. ¿Continuar?',
     importInvalid: 'Error al importar: no es un archivo de copia de seguridad válido de MyTab',
+    localMode: 'Local',
+    localSearch: 'Nombre, URL o categoría',
+    localSearchHint: 'Buscar accesos directos (Alt+K)',
+    localResults: '{count} resultados · ↑↓ Elegir · Intro Abrir · Esc Volver',
+    localEmpty: 'Sin resultados · Esc para salir',
 };

@@ -92,10 +92,34 @@
               type="text"
               class="search-input"
               id="searchInput"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="shortcutResults"
+              aria-expanded="false"
               placeholder="搜索内容..."
               autocomplete="off"
               data-i18n-placeholder="searchPlaceholder"
             />
+            <button
+              id="localMode"
+              type="button"
+              aria-pressed="false"
+              aria-keyshortcuts="Alt+K"
+              data-i18n-title="localSearchHint"
+            >
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z" />
+              </svg>
+              <span data-i18n="localMode">本地</span>
+            </button>
             <button class="search-btn" id="searchBtn" data-i18n-title="search">
               <svg
                 width="20"
@@ -109,6 +133,10 @@
                 <path d="M21 21l-4.35-4.35" />
               </svg>
             </button>
+          </div>
+          <div id="localPanel" hidden>
+            <div id="shortcutResults" role="listbox" data-i18n-title="localSearch"></div>
+            <div id="resultCount" role="status"></div>
           </div>
           <!-- 搜索引擎下拉菜单 -->
           <div class="search-engine-dropdown" id="searchEngineDropdown">
@@ -527,6 +555,7 @@
     <script src="js/core/db.js"></script>
     <script src="js/core/backup.js"></script>
     <script src="js/components/dom.js"></script>
+    <script src="js/components/local-search.js"></script>
     <script src="js/components/modal.js"></script>
     <script src="js/components/emoji.js"></script>
     <script src="js/services/icons.js"></script>

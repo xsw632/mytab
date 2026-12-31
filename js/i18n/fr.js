@@ -155,4 +155,9 @@ I18N.dict.fr = {
     importConfirm:
         'L’importation remplacera vos catégories, raccourcis, widgets et paramètres actuels. Continuer ?',
     importInvalid: 'Échec de l’importation : fichier de sauvegarde MyTab invalide',
+    localMode: 'Local',
+    localSearch: 'Nom, URL ou catégorie',
+    localSearchHint: 'Recherche de raccourcis (Alt+K)',
+    localResults: '{count} résultats · ↑↓ Choisir · Entrée Ouvrir · Échap Retour',
+    localEmpty: 'Aucun raccourci · Échap pour quitter',
 };

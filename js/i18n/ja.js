@@ -155,4 +155,9 @@ I18N.dict.ja = {
     importConfirm:
         'インポートすると現在のカテゴリ・ショートカット・ウィジェット・設定が上書きされます。続行しますか？',
     importInvalid: 'インポート失敗：有効な MyTab バックアップファイルではありません',
+    localMode: 'ローカル',
+    localSearch: '名前・URL・カテゴリを検索',
+    localSearchHint: 'ショートカット検索の切替 (Alt+K)',
+    localResults: '{count} 件 · ↑↓ 選択 · Enter 開く · Esc 戻る',
+    localEmpty: '一致なし · Esc で戻る',
 };

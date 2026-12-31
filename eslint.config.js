@@ -3,6 +3,7 @@ const globals = require('globals');
 
 // 扩展以普通脚本顺序加载。仅下列顶层对象由其他文件使用。
 const sharedModules = [
+    'LocalSearch',
     'App',
     'Backup',
     'CalendarWidget',
