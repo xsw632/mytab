@@ -1,0 +1,33 @@
+name: MyTab CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run install:browser -- --with-deps
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run package
+      - run: npm run test:package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mytab-extension
+          path: dist/mytab-*.zip
+          if-no-files-found: error
+          retention-days: 14

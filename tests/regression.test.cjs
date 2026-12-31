@@ -6,7 +6,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright-core');
 
-const root = path.resolve(__dirname, '..');
+const root = process.env.MYTAB_EXTENSION_ROOT || path.resolve(__dirname, '..');
 const png = fs.readFileSync(path.join(root, 'images/icon48.png'));
 const ready = page => page.waitForSelector('body:not(.preload) #addShortcutBtn');
 const read = page => page.evaluate(() => Storage.getAll());

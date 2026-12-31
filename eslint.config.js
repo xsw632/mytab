@@ -66,7 +66,7 @@ module.exports = [
     },
     {
         // Playwright 传入 evaluate 的回调在扩展页内运行。
-        files: ['tests/regression.test.cjs', 'scripts/check-package.mjs'],
+        files: ['tests/regression.test.cjs'],
         languageOptions: { globals: extensionGlobals },
     },
 ];

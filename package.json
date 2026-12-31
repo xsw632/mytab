@@ -7,15 +7,18 @@
   },
   "description": "MyTab 新标签页扩展的开发工具配置（扩展本体无构建步骤、无运行时依赖）",
   "scripts": {
-    "lint": "eslint js tests eslint.config.js --max-warnings=0",
+    "lint": "eslint js tests scripts eslint.config.js --max-warnings=0",
     "install:browser": "playwright-core install chromium",
     "test": "node --test \"tests/*.test.cjs\"",
     "test:regression": "node --test tests/regression.test.cjs",
-    "prettier": "prettier js css tests _locales newtab.html popup.html .prettierrc.json manifest.json package.json eslint.config.js",
+    "prettier": "prettier js css tests scripts _locales .github/workflows newtab.html popup.html .prettierrc.json manifest.json package.json eslint.config.js",
     "format": "node --run prettier -- --write",
     "format:check": "node --run prettier -- --check",
     "test:unit": "node --test tests/unit.test.cjs",
-    "check": "node --run format:check && node --run lint && node --run test"
+    "check": "node --run format:check && node --run lint && node --run test",
+    "package": "node scripts/package.mjs",
+    "test:package": "node scripts/package.mjs --test",
+    "verify": "node --run check && node --run package && node --run test:package"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
